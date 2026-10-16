@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 
 const cookieName = (slug: string) => `paneventz_gallery_${slug}`;
 const faceCookieName = (slug: string) => `paneventz_face_${slug}`;
+const scanCookieName = (slug: string) => `paneventz_scan_${slug}`;
 
 function secret(): string {
   const value =
@@ -31,6 +32,24 @@ export function faceAccessCookieName(slug: string): string {
 
 export function faceAccessToken(slug: string): string {
   return createHmac("sha256", secret()).update(`${slug}:face-match`).digest("hex");
+}
+
+export function faceScanToken(slug: string, expiresAt: number): string {
+  return createHmac("sha256", secret()).update(`${slug}:scan:${expiresAt}`).digest("hex") + `.${expiresAt}`;
+}
+
+export function hasFaceScanAccess(slug: string, token?: string): boolean {
+  if (!token) return false;
+  const [signature, expiry] = token.split(".");
+  const expiresAt = Number(expiry);
+  if (!signature || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return false;
+  const expected = Buffer.from(faceScanToken(slug, expiresAt).split(".")[0]);
+  const actual = Buffer.from(signature);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
+
+export function faceScanCookieName(slug: string): string {
+  return scanCookieName(slug);
 }
 
 export function hasFaceAccess(slug: string, token?: string): boolean {

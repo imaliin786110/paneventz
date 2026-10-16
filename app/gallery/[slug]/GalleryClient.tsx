@@ -190,8 +190,26 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
   };
 
   const matchGuestDescriptor = async (guestDescriptor: Float32Array) => {
-    const indexedPhotos = photos.filter((photo) => getStoredDescriptors(photo.face_descriptors).length > 0);
-    const unindexedPhotos = photos.filter((photo) => !photo.is_video && getStoredDescriptors(photo.face_descriptors).length === 0);
+    const indexedPhotos = photos.filter((photo) => photo.face_indexed === true);
+    const unindexedPhotos = photos.filter((photo) => !photo.is_video && photo.face_indexed !== true);
+
+    let indexedMatches: any[] = [];
+    try {
+      const matchResponse = await fetch(`/api/gallery/${encodeURIComponent(slug)}/face-match`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ descriptor: Array.from(guestDescriptor) }),
+      });
+      if (matchResponse.ok) {
+        const matchData = await matchResponse.json();
+        const matchedIds = new Set((matchData.photoIds || []).map((id: string) => String(id)));
+        indexedMatches = indexedPhotos.filter((photo) => matchedIds.has(String(photo.id)));
+      }
+    } catch {
+      // The unindexed fallback below can still recover photos when the
+      // protected vector endpoint is temporarily unavailable.
+    }
 
     // Drive-synced photos may not have descriptors yet. Scan those thumbnails
     // in small parallel batches so a large album is still responsive, while
@@ -218,16 +236,24 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
           }
           if (!imageBlob) return;
           const imgElem = await faceapi.bufferToImage(imageBlob);
-          const maxDimension = 320;
+          // Use a larger scan thumbnail for unindexed photos so profile faces
+          // are not lost to aggressive downscaling on the fallback path.
+          const maxDimension = 640;
           const scale = Math.min(maxDimension / imgElem.naturalWidth, maxDimension / imgElem.naturalHeight, 1);
           const scanCanvas = document.createElement("canvas");
           scanCanvas.width = Math.max(1, Math.round(imgElem.naturalWidth * scale));
           scanCanvas.height = Math.max(1, Math.round(imgElem.naturalHeight * scale));
           scanCanvas.getContext("2d")?.drawImage(imgElem, 0, 0, scanCanvas.width, scanCanvas.height);
-          const detections = await faceapi
+          let detections = await faceapi
             .detectAllFaces(scanCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
             .withFaceLandmarks()
             .withFaceDescriptors();
+          if (detections.length === 0) {
+            detections = await faceapi
+              .detectAllFaces(scanCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
+              .withFaceLandmarks()
+              .withFaceDescriptors();
+          }
           if (detections.some((d) => faceapi.euclideanDistance(guestDescriptor, d.descriptor) <= FACE_MATCH_THRESHOLD)) {
             dynamicallyMatched.push(photo);
           }
@@ -253,11 +279,6 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
         await Promise.all(unindexedPhotos.slice(i, i + batchSize).map(scanPhoto));
       }
 
-      const indexedMatches = indexedPhotos.filter((photo) =>
-        getStoredDescriptors(photo.face_descriptors).some((descriptor) =>
-          faceapi.euclideanDistance(guestDescriptor, descriptor) <= FACE_MATCH_THRESHOLD,
-        ),
-      );
       const matches = [...indexedMatches, ...dynamicallyMatched];
 
       if (matches.length > 0) {
@@ -280,12 +301,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
       return;
     }
 
-    // Fast vector euclidean distance matching in memory (runs in < 5ms)
-    const matches = indexedPhotos.filter((photo) =>
-      getStoredDescriptors(photo.face_descriptors).some(
-        (descriptor) => faceapi.euclideanDistance(guestDescriptor, descriptor) <= FACE_MATCH_THRESHOLD,
-      ),
-    );
+    const matches = indexedMatches;
 
     if (matches.length === 0) {
       setFaceSearchError(

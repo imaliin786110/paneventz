@@ -288,16 +288,25 @@ export default function AlbumMediaManager({ params }: { params: Promise<{ id: st
           const response = await fetch(imageUrl);
           if (!response.ok) throw new Error("image unavailable");
           const image = await faceapi.bufferToImage(await response.blob());
-          const maxDimension = 900;
+          const maxDimension = 1280;
           const scale = Math.min(maxDimension / image.naturalWidth, maxDimension / image.naturalHeight, 1);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
           canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
           canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-          const detections = await faceapi
+          let detections = await faceapi
             .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
             .withFaceLandmarks()
             .withFaceDescriptors();
+          // Targeted retry for photos that previously had no descriptors:
+          // preserve precision first, then retry at a lower detector confidence
+          // only when the high-confidence pass found no usable face.
+          if (detections.length === 0) {
+            detections = await faceapi
+              .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
+              .withFaceLandmarks()
+              .withFaceDescriptors();
+          }
           const descriptors = detections.map((detection) => Array.from(detection.descriptor));
           facesFound += descriptors.length;
           await fetch(`/api/admin/albums/${albumId}/photos`, {

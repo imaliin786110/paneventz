@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { extractDriveId, getDriveThumbnailUrl } from "@/lib/drive";
+import { faceAccessCookieName, faceScanCookieName, galleryAccessCookieName, hasFaceAccess, hasFaceScanAccess, hasGalleryAccess } from "@/lib/gallery-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,13 +23,33 @@ export async function GET(
     const album = await db.weddingAlbum.findUnique({ where: { slug } });
     if (!album) return NextResponse.json({ error: "Gallery not found" }, { status: 404 });
 
+    const requestedSize = new URL(req.url).searchParams.get("size");
+    const cookieStore = await cookies();
+    const galleryUnlocked = hasGalleryAccess(
+      slug,
+      album.pin_code,
+      cookieStore.get(galleryAccessCookieName(slug))?.value,
+    );
+    const faceMatched = album.enable_face_ai && hasFaceAccess(
+      slug,
+      cookieStore.get(faceAccessCookieName(slug))?.value,
+    );
+    const scanAuthorized = album.enable_face_ai && hasFaceScanAccess(
+      slug,
+      cookieStore.get(faceScanCookieName(slug))?.value,
+    );
+    // Scan thumbnails are available only inside a short-lived scan session.
+    // Original media requires the album PIN or a successful face match.
+    if (requestedSize === "scan" ? !scanAuthorized && !galleryUnlocked && !faceMatched : !galleryUnlocked && !faceMatched) {
+      return NextResponse.json({ error: "Photo access is not authorized." }, { status: 403 });
+    }
+
     const photo = await db.albumPhoto.findFirst({
       where: { id: BigInt(photoId), wedding_album_id: album.id },
       select: { photo_url: true, thumbnail_url: true, is_video: true },
     });
     if (!photo) return NextResponse.json({ error: "Photo not found" }, { status: 404 });
 
-    const requestedSize = new URL(req.url).searchParams.get("size");
     let source = requestedSize === "original" ? photo.photo_url : (photo.thumbnail_url || photo.photo_url);
     // Face matching only needs a small image. Keep the original 4K source for
     // previews/downloads, but shrink Drive thumbnails for the recognition pass.

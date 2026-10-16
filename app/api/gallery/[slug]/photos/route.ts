@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { serializeData } from "@/lib/utils";
 import { getDriveEmbedUrl, getDriveBrowseUrl } from "@/lib/drive";
-import { galleryAccessCookieName, hasGalleryAccess } from "@/lib/gallery-access";
+import { galleryAccessCookieName, hasGalleryAccess, faceScanCookieName, faceScanToken } from "@/lib/gallery-access";
 
 // Avoid triggering a full Google Drive listing on every browser back/forward
 // navigation. Repeated syncs can briefly exhaust the Hostinger app process and
@@ -84,6 +84,10 @@ export async function GET(
     const responsePhotos = album.enable_face_ai && !isUnlocked
       ? photos.map((photo) => ({
           ...photo,
+          // Keep biometric vectors on the server. The browser needs only an
+          // indexed flag and the photo id for the protected match endpoint.
+          face_descriptors: undefined,
+          face_indexed: Array.isArray(photo.face_descriptors) && photo.face_descriptors.length > 0,
           // Keep Drive URLs server-side while allowing the browser AI to read
           // thumbnails through our same-origin proxy (avoids CORS failures).
           photo_url: `/api/gallery/${encodeURIComponent(slug)}/media?photoId=${photo.id}`,
@@ -91,7 +95,7 @@ export async function GET(
         }))
       : photos;
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       album: serializeData(safeAlbum),
       photos: serializeData(responsePhotos),
       isUnlocked,
@@ -100,6 +104,19 @@ export async function GET(
         "Cache-Control": "private, no-store, max-age=0",
       },
     });
+    if (album.enable_face_ai && !isUnlocked) {
+      const expiresAt = Date.now() + 10 * 60 * 1000;
+      response.cookies.set({
+        name: faceScanCookieName(slug),
+        value: faceScanToken(slug, expiresAt),
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 10 * 60,
+        path: `/api/gallery/${slug}`,
+      });
+    }
+    return response;
   } catch (error) {
     console.error("Gallery Photos API Error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
