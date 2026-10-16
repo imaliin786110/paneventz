@@ -277,49 +277,62 @@ export default function AlbumMediaManager({ params }: { params: Promise<{ id: st
       await loadFaceModels();
       let facesFound = 0;
       let completed = 0;
+      let failed = 0;
       const processPhoto = async (photo: any) => {
-        try {
-          // Fetch through our same-origin proxy. Direct Drive thumbnails can
-          // display in an <img> but are blocked by CORS when face-api fetches
-          // them as blobs for indexing.
-          const imageUrl = album.slug
-            ? `/api/gallery/${encodeURIComponent(album.slug)}/media?photoId=${encodeURIComponent(photo.id)}&size=scan`
-            : photo.thumbnail_url || photo.photo_url;
-          const response = await fetch(imageUrl);
-          if (!response.ok) throw new Error("image unavailable");
-          const image = await faceapi.bufferToImage(await response.blob());
-          const maxDimension = 1280;
-          const scale = Math.min(maxDimension / image.naturalWidth, maxDimension / image.naturalHeight, 1);
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-          canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
-          let detections = await faceapi
-            .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
-            .withFaceLandmarks()
-            .withFaceDescriptors();
-          // Targeted retry for photos that previously had no descriptors:
-          // preserve precision first, then retry at a lower detector confidence
-          // only when the high-confidence pass found no usable face.
-          if (detections.length === 0) {
-            detections = await faceapi
-              .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
+        // A Drive proxy can transiently return a 5xx/timeout. Retry the whole
+        // fetch/detect/save operation once so a temporary failure does not
+        // permanently leave a photo unindexed. The bounded retry is safe and
+        // idempotent because the PATCH replaces only this photo's descriptor.
+        const maxAttempts = 2;
+        for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+          try {
+            // Fetch through our same-origin proxy. Direct Drive thumbnails can
+            // display in an <img> but are blocked by CORS when face-api fetches
+            // them as blobs for indexing.
+            const imageUrl = album.slug
+              ? `/api/gallery/${encodeURIComponent(album.slug)}/media?photoId=${encodeURIComponent(photo.id)}&size=scan`
+              : photo.thumbnail_url || photo.photo_url;
+            const response = await fetch(imageUrl);
+            if (!response.ok) throw new Error(`image unavailable (${response.status})`);
+            const image = await faceapi.bufferToImage(await response.blob());
+            const maxDimension = 1280;
+            const scale = Math.min(maxDimension / image.naturalWidth, maxDimension / image.naturalHeight, 1);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+            let detections = await faceapi
+              .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
               .withFaceLandmarks()
               .withFaceDescriptors();
+            // Targeted detector retry for photos that previously had no
+            // descriptors; the matching threshold remains unchanged.
+            if (detections.length === 0) {
+              detections = await faceapi
+                .detectAllFaces(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
+                .withFaceLandmarks()
+                .withFaceDescriptors();
+            }
+            const descriptors = detections.map((detection) => Array.from(detection.descriptor));
+            facesFound += descriptors.length;
+            const saveResponse = await fetch(`/api/admin/albums/${albumId}/photos`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ photo_id: photo.id, face_descriptors: descriptors }),
+            });
+            if (!saveResponse.ok) throw new Error(`descriptor save failed (${saveResponse.status})`);
+            return;
+          } catch (error) {
+            if (attempt === maxAttempts) {
+              failed += 1;
+              console.warn("Unable to index album photo after retry", photo.id, error);
+            } else {
+              await new Promise((resolve) => setTimeout(resolve, 350));
+            }
           }
-          const descriptors = detections.map((detection) => Array.from(detection.descriptor));
-          facesFound += descriptors.length;
-          await fetch(`/api/admin/albums/${albumId}/photos`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ photo_id: photo.id, face_descriptors: descriptors }),
-          });
-        } catch (error) {
-          console.warn("Unable to index album photo", photo.id, error);
-        } finally {
-          completed += 1;
-          setAlbumIndexProgress({ current: completed, total: pending.length, facesFound });
         }
+        completed += 1;
+        setAlbumIndexProgress({ current: completed, total: pending.length, facesFound });
       };
 
       // Face-api is CPU-heavy, so use a small controlled pool instead of
@@ -330,7 +343,7 @@ export default function AlbumMediaManager({ params }: { params: Promise<{ id: st
       for (let i = 0; i < pending.length; i += batchSize) {
         await Promise.all(pending.slice(i, i + batchSize).map(processPhoto));
       }
-      setMessage(`Fast face index complete: ${pending.length} photos prepared, ${facesFound} faces found.`);
+      setMessage(`Fast face index complete: ${pending.length - failed} photos saved, ${failed} still need retry, ${facesFound} faces found.`);
       await loadAlbum(albumId);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to index this album.");
