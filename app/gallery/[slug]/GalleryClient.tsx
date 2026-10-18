@@ -145,22 +145,20 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: "user",
-          width: { ideal: 1280, min: 640 },
-          height: { ideal: 720, min: 480 },
-          frameRate: { ideal: 24, min: 15 },
+          // The selfie is downsampled to 640px for detection. Asking for a
+          // 1280px stream made some laptop webcams renegotiate slowly before
+          // the first usable frame appeared, without improving recognition.
+          width: { ideal: 640, min: 320 },
+          height: { ideal: 480, min: 240 },
+          frameRate: { ideal: 30, min: 15 },
         },
       });
       streamRef.current = stream;
-      const track = stream.getVideoTracks()[0];
-      if (track) {
-        try {
-          await track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } });
-        } catch {
-          // Some integrated webcams only expose their fixed VGA mode.
-        }
-      }
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        // Do not wait for a high-resolution constraint renegotiation. The
+        // browser's negotiated stream is already sufficient for capture.
+        void videoRef.current.play().catch(() => undefined);
       }
     } catch (err) {
       console.error("Camera access error:", err);
@@ -362,14 +360,19 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
     try {
       const video = videoRef.current;
       if (video.readyState < 2) {
+        // A camera can need one frame to become drawable, but the previous
+        // 700ms grace period made the shutter feel sluggish on mobile.
         await new Promise<void>((resolve) => {
           const onReady = () => {
             video.removeEventListener("loadeddata", onReady);
             resolve();
           };
           video.addEventListener("loadeddata", onReady, { once: true });
-          window.setTimeout(resolve, 700);
+          window.setTimeout(resolve, 250);
         });
+      }
+      if (video.readyState < 2) {
+        throw new Error("Camera is still starting. Please tap capture once more.");
       }
       // Downsample input frame to 480px on offscreen canvas for ultra-fast (sub-second) AI inference
       const canvas = document.createElement("canvas");
