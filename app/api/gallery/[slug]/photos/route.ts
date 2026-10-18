@@ -16,18 +16,19 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
-    const album = await db.weddingAlbum.findUnique({
-      where: { slug },
-      include: {
-        photos: {
-          orderBy: { created_at: "desc" },
-        },
-      },
-    });
+    const album = await db.weddingAlbum.findUnique({ where: { slug } });
 
     if (!album) {
       return NextResponse.json({ error: "Gallery not found" }, { status: 404 });
     }
+
+    const searchParams = new URL(req.url).searchParams;
+    const loadAll = searchParams.get("all") === "1";
+    const requestedLimit = Number(searchParams.get("limit") || 60);
+    const limit = Number.isFinite(requestedLimit)
+      ? Math.min(Math.max(Math.floor(requestedLimit), 1), 100)
+      : 60;
+    const cursor = searchParams.get("cursor");
 
     const cookieStore = await cookies();
     const isUnlocked = hasGalleryAccess(
@@ -35,6 +36,8 @@ export async function GET(
       album.pin_code,
       cookieStore.get(galleryAccessCookieName(slug))?.value,
     );
+
+    let mediaCount = await db.albumPhoto.count({ where: { wedding_album_id: album.id } });
 
     const safeAlbum = {
       id: album.id,
@@ -56,30 +59,67 @@ export async function GET(
       guest_drive_browse_url: album.enable_face_ai ? null : getDriveBrowseUrl(album.guest_google_drive_folder_id),
       master_drive_embed_url: isUnlocked ? getDriveEmbedUrl(album.google_drive_folder_id) : null,
       master_drive_browse_url: isUnlocked ? getDriveBrowseUrl(album.google_drive_folder_id) : null,
+      media_counts: {
+        total: mediaCount,
+        photos: 0,
+        videos: 0,
+      },
     };
-
-    let photos = album.photos;
 
     // Keep Drive-backed albums current. Existing rows are de-duplicated by
     // URL, so this is safe when guests revisit the page after new uploads.
     const syncKey = String(album.id);
     const lastSyncAt = gallerySyncTimestamps.get(syncKey) || 0;
-    const shouldSync = photos.length === 0 || Date.now() - lastSyncAt > 120_000;
+    const shouldSync = mediaCount === 0 || Date.now() - lastSyncAt > 120_000;
     if (album.guest_google_drive_folder_id && shouldSync) {
       try {
         const { syncAlbumFromGoogleDrive } = await import("@/lib/drive-sync");
         const syncRes = await syncAlbumFromGoogleDrive(album.id, album.guest_google_drive_folder_id);
         gallerySyncTimestamps.set(syncKey, Date.now());
-        if (syncRes.added > 0 || photos.length === 0) {
-          photos = await db.albumPhoto.findMany({
-            where: { wedding_album_id: album.id },
-            orderBy: { created_at: "desc" },
-          });
+        if (syncRes.added > 0 || mediaCount === 0) {
+          mediaCount = await db.albumPhoto.count({ where: { wedding_album_id: album.id } });
         }
       } catch (syncErr) {
         console.warn("Gallery photos Drive auto-sync warning:", syncErr);
       }
     }
+
+    const [photoCount, videoCount] = await Promise.all([
+      db.albumPhoto.count({ where: { wedding_album_id: album.id, is_video: false } }),
+      db.albumPhoto.count({ where: { wedding_album_id: album.id, is_video: true } }),
+    ]);
+    safeAlbum.media_counts = { total: mediaCount, photos: photoCount, videos: videoCount };
+
+    let cursorWhere: Record<string, unknown> = {};
+    if (cursor && !loadAll) {
+      try {
+        const cursorPhoto = await db.albumPhoto.findFirst({
+          where: { id: BigInt(cursor), wedding_album_id: album.id },
+          select: { id: true, created_at: true },
+        });
+        if (cursorPhoto) {
+          cursorWhere = cursorPhoto.created_at
+            ? {
+                OR: [
+                  { created_at: { lt: cursorPhoto.created_at } },
+                  { created_at: cursorPhoto.created_at, id: { lt: cursorPhoto.id } },
+                ],
+              }
+            : { id: { lt: cursorPhoto.id } };
+        }
+      } catch {
+        return NextResponse.json({ error: "Invalid gallery cursor" }, { status: 400 });
+      }
+    }
+
+    const pagePhotos = await db.albumPhoto.findMany({
+      where: { wedding_album_id: album.id, ...cursorWhere },
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+      ...(loadAll ? {} : { take: limit + 1 }),
+    });
+    const hasMore = !loadAll && pagePhotos.length > limit;
+    const photos = loadAll ? pagePhotos : pagePhotos.slice(0, limit);
+    const nextCursor = hasMore && photos.length ? String(photos[photos.length - 1].id) : null;
 
     const responsePhotos = album.enable_face_ai && !isUnlocked
       ? photos.map((photo) => ({
@@ -99,6 +139,14 @@ export async function GET(
       album: serializeData(safeAlbum),
       photos: serializeData(responsePhotos),
       isUnlocked,
+      pagination: {
+        limit: loadAll ? mediaCount : limit,
+        nextCursor,
+        hasMore,
+        total: mediaCount,
+        photos: photoCount,
+        videos: videoCount,
+      },
     }, {
       headers: {
         "Cache-Control": "private, no-store, max-age=0",

@@ -32,6 +32,8 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
   const [slug] = useState<string>(initialSlug);
   const [album, setAlbum] = useState<any>(null);
   const [photos, setPhotos] = useState<any[]>([]);
+  const [pagination, setPagination] = useState({ nextCursor: null as string | null, hasMore: false, total: 0, photos: 0, videos: 0 });
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeTab, setActiveTab] = useState<"all" | "photos" | "videos">("all");
   const [pin, setPin] = useState("");
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -71,21 +73,47 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
     };
   }, [slug]);
 
-  const fetchAlbumData = async (albumSlug: string) => {
+  const fetchAlbumData = async (albumSlug: string, options: { all?: boolean; cursor?: string } = {}) => {
     try {
-      const res = await fetch(`/api/gallery/${albumSlug}/photos?fresh=${Date.now()}`, {
+      const params = new URLSearchParams({ fresh: String(Date.now()), limit: "60" });
+      if (options.all) params.set("all", "1");
+      if (options.cursor) params.set("cursor", options.cursor);
+      const res = await fetch(`/api/gallery/${albumSlug}/photos?${params.toString()}`, {
         cache: "no-store",
       });
       const data = await res.json();
       if (res.ok) {
         setAlbum(data.album);
         setPhotos(data.photos || []);
+        setPagination(data.pagination || { nextCursor: null, hasMore: false, total: data.photos?.length || 0, photos: data.photos?.filter((p: any) => !p.is_video).length || 0, videos: data.photos?.filter((p: any) => p.is_video).length || 0 });
         if (!data.album?.pin_code) {
           setIsUnlocked(true);
         }
+        return data;
       }
     } catch (e) {
       console.error(e);
+    }
+    return null;
+  };
+
+  const loadMorePhotos = async () => {
+    if (!pagination.hasMore || !pagination.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ fresh: String(Date.now()), limit: "60", cursor: pagination.nextCursor });
+      const res = await fetch(`/api/gallery/${slug}/photos?${params.toString()}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Unable to load more photos");
+      setPhotos((current) => {
+        const seen = new Set(current.map((photo) => String(photo.id)));
+        return [...current, ...(data.photos || []).filter((photo: any) => !seen.has(String(photo.id)))];
+      });
+      setPagination(data.pagination || { nextCursor: null, hasMore: false, total: photos.length, photos: photos.length, videos: 0 });
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingMore(false);
     }
   };
 
@@ -190,8 +218,17 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
   };
 
   const matchGuestDescriptor = async (guestDescriptor: Float32Array) => {
-    const indexedPhotos = photos.filter((photo) => photo.face_indexed === true);
-    const unindexedPhotos = photos.filter((photo) => !photo.is_video && photo.face_indexed !== true);
+    // The initial gallery is paginated for fast rendering. Before matching,
+    // load the complete safe metadata set so a valid match outside page one
+    // cannot be lost. Raw descriptors and Drive URLs remain server-protected.
+    let searchablePhotos = photos;
+    if (pagination.hasMore || photos.some((photo) => !photo.is_video && photo.face_indexed !== true)) {
+      const fullData = await fetchAlbumData(slug, { all: true });
+      if (fullData?.photos) searchablePhotos = fullData.photos;
+    }
+
+    const indexedPhotos = searchablePhotos.filter((photo) => photo.face_indexed === true);
+    const unindexedPhotos = searchablePhotos.filter((photo) => !photo.is_video && photo.face_indexed !== true);
 
     let indexedMatches: any[] = [];
     try {
@@ -290,7 +327,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
       }
     }
 
-    if (indexedPhotos.length === 0 && photos.length === 0) {
+    if (indexedPhotos.length === 0 && searchablePhotos.length === 0) {
       if (album?.guest_drive_browse_url || album?.guest_google_drive_folder_id) {
         setFaceSearchError(
           "The album is still being prepared. Please try again in a moment or contact the studio."
@@ -547,7 +584,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
               {album?.title || "Wedding Gallery"}
             </h1>
             <p className="text-xs sm:text-sm text-zinc-400 mb-8">
-              📍 {album?.location || "Destination"} · {photos.filter((p) => !p.is_video).length} High-Res Photos · {photos.filter((p) => p.is_video).length} Cinema Films
+            📍 {album?.location || "Destination"} · {pagination.photos || photos.filter((p) => !p.is_video).length} High-Res Photos · {pagination.videos || photos.filter((p) => p.is_video).length} Cinema Films
             </p>
 
             {/* AI Matched Active Banner */}
@@ -587,7 +624,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
                         : "bg-white/5 border border-white/10 text-zinc-400 hover:text-white"
                     }`}
                   >
-                    All Media ({photos.length})
+                    All Media ({pagination.total || photos.length})
                   </button>
                   <button
                     onClick={() => setActiveTab("photos")}
@@ -597,7 +634,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
                         : "bg-white/5 border border-white/10 text-zinc-400 hover:text-white"
                     }`}
                   >
-                    Photos ({photos.filter((p) => !p.is_video).length})
+                    Photos ({pagination.photos || photos.filter((p) => !p.is_video).length})
                   </button>
                   <button
                     onClick={() => setActiveTab("videos")}
@@ -607,7 +644,7 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
                         : "bg-white/5 border border-white/10 text-zinc-400 hover:text-white"
                     }`}
                   >
-                    Cinema Films ({photos.filter((p) => p.is_video).length})
+                    Cinema Films ({pagination.videos || photos.filter((p) => p.is_video).length})
                   </button>
                 </>
               )}
@@ -748,6 +785,18 @@ export default function GalleryClient({ initialSlug }: { initialSlug: string }) 
                 );
               })}
             </div>
+            {!guestMatchedPhotos && pagination.hasMore && (
+              <div className="mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={loadMorePhotos}
+                  disabled={loadingMore}
+                  className="rounded-full border border-[#c4a472]/50 bg-[#c4a472]/10 px-6 py-3 text-xs font-semibold uppercase tracking-wider text-[#e2c48c] transition hover:bg-[#c4a472]/20 disabled:opacity-50"
+                >
+                  {loadingMore ? "Loading more…" : `Load more photos (${photos.length}/${pagination.total})`}
+                </button>
+              </div>
+            )}
           </section> : (
             <section className="pb-28 px-6 lg:px-12 max-w-2xl mx-auto">
               <div className="rounded-3xl border border-[#00f0ff]/25 bg-[#00f0ff]/5 p-8 sm:p-12 text-center shadow-2xl">
