@@ -70,7 +70,11 @@ export async function GET(
     // URL, so this is safe when guests revisit the page after new uploads.
     const syncKey = String(album.id);
     const lastSyncAt = gallerySyncTimestamps.get(syncKey) || 0;
-    const shouldSync = mediaCount === 0 || Date.now() - lastSyncAt > 120_000;
+    // Drive listing is expensive and previously blocked the first gallery
+    // paint for 10+ seconds after a process restart. Existing albums are kept
+    // current by the admin sync/index action; guest requests explicitly opt
+    // into a refresh with ?sync=1. Empty albums still bootstrap automatically.
+    const shouldSync = mediaCount === 0 || searchParams.get("sync") === "1";
     if (album.guest_google_drive_folder_id && shouldSync) {
       try {
         const { syncAlbumFromGoogleDrive } = await import("@/lib/drive-sync");
