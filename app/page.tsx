@@ -1,3 +1,4 @@
+import { brandName, brandTitle } from "@/lib/brand";
 import React from "react";
 import { db } from "@/lib/db";
 import { serializeData } from "@/lib/utils";
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     console.error("Error fetching homepage settings:", e);
   }
 
-  const title = setting?.meta_title || "Paneventz | Luxury Wedding Photography & Films in India";
+  const title = brandTitle(setting?.meta_title);
   const description =
     setting?.meta_description ||
     "Timeless luxury wedding photography and cinematic love stories documented across Mumbai, Udaipur, Goa, and worldwide destinations.";
@@ -42,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       url: "https://paneventz.in",
-      siteName: setting?.studio_name || "Paneventz",
+      siteName: brandName(setting?.studio_name),
       locale: "en_IN",
       type: "website",
       images: [
@@ -50,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: "https://paneventz.in/images/1.jpg",
           width: 1200,
           height: 630,
-          alt: "Paneventz Luxury Wedding Photography and Cinematic Films",
+          alt: "Pan Eventz Weddings - Luxury Wedding Photography and Cinematic Films",
         },
       ],
     },

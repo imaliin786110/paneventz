@@ -87,7 +87,7 @@ export default function Footer({ setting }: { setting: any }) {
         {/* CORPORATE & COMMERCIAL EVENTS VIP BANNER */}
         <div className="mb-14">
           <a
-            href="https://www.paneventz.com"
+            href="https://paneventz.com"
             target="_blank"
             rel="noopener noreferrer"
             className="group inline-flex items-center gap-3 text-white bg-gradient-to-r from-[#00f0ff]/10 via-[#00f0ff]/5 to-[#00f0ff]/10 hover:from-[#00f0ff]/20 hover:to-[#00f0ff]/20 border border-[#00f0ff]/30 hover:border-[#00f0ff]/60 px-7 py-3.5 rounded-full text-xs sm:text-sm tracking-wider uppercase transition-all duration-300 shadow-lg shadow-[#00f0ff]/5 hover:shadow-[#00f0ff]/20 hover:scale-105 active:scale-95"
@@ -95,7 +95,7 @@ export default function Footer({ setting }: { setting: any }) {
             <Sparkles size={16} className="text-[#00f0ff] animate-pulse" />
             <span>
               For Corporate Galas, Concerts &amp; Event Management Visit:{" "}
-              <strong className="text-[#00f0ff] underline underline-offset-4 font-semibold">www.paneventz.com</strong>
+              <strong className="text-[#00f0ff] underline underline-offset-4 font-semibold">Pan Eventz · paneventz.com</strong>
             </span>
             <ArrowUpRight size={16} className="text-[#00f0ff] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
           </a>
@@ -202,6 +202,13 @@ export default function Footer({ setting }: { setting: any }) {
             <p>
               {setting?.footer_copyright ||
                 `© ${year} Paneventz Studio. Handcrafted for unforgettable love stories.`}
+              <span className="block mt-1">
+                Pan Eventz Weddings is the wedding photography &amp; films studio of{" "}
+                <a href="https://paneventz.com" className="underline underline-offset-2 hover:text-[#d6d6d8]">
+                  Pan Eventz
+                </a>
+                , founded by Imran Mirza.
+              </span>
             </p>
             <p className="flex items-center gap-2">
               <span>Mumbai</span>

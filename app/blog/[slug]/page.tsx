@@ -1,3 +1,4 @@
+import { brandTitle } from "@/lib/brand";
 import React from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const post = await db.blogPost.findFirst({ where: { slug } });
   if (!post) return {};
 
-  const title = `${post.title} | Paneventz Journal`;
+  const title = brandTitle(`${post.title} | Paneventz Journal`);
   const description = post.excerpt || "Timeless insights on luxury wedding photography and destination celebrations.";
   const canonicalUrl = `https://paneventz.in/blog/${post.slug}`;
   const imageUrl = formatMediaUrl(post.featured_image, "https://paneventz.in/images/1.jpg");

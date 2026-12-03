@@ -31,25 +31,25 @@ export async function generateMetadata({
 
     if (!album) {
       return {
-        title: "Wedding Gallery | Paneventz Studio",
+        title: "Wedding Gallery | Pan Eventz Weddings",
       };
     }
 
     return {
-      title: `${album.title} | Luxury Wedding Gallery | Paneventz`,
+      title: `${album.title} | Luxury Wedding Gallery | Pan Eventz Weddings`,
       description: `View the luxury wedding heirloom collection for ${album.couple_names || album.title} in ${album.location || "India"}.`,
       alternates: {
         canonical: `https://paneventz.in/gallery/${slug}`,
       },
       openGraph: {
-        title: `${album.title} | Luxury Wedding Gallery | Paneventz`,
+        title: `${album.title} | Luxury Wedding Gallery | Pan Eventz Weddings`,
         description: `View the luxury wedding heirloom collection for ${album.couple_names || album.title} in ${album.location || "India"}.`,
         url: `https://paneventz.in/gallery/${slug}`,
       },
     };
   } catch {
     return {
-      title: "Wedding Gallery | Paneventz Studio",
+      title: "Wedding Gallery | Pan Eventz Weddings",
       alternates: {
         canonical: `https://paneventz.in/gallery/${slug}`,
       },

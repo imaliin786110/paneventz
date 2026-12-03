@@ -1,3 +1,4 @@
+import { brandTitle } from "@/lib/brand";
 import React from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -13,11 +14,11 @@ export async function getLocationMetadata(slug: string): Promise<Metadata> {
   const loc = await db.location.findFirst({ where: { slug } });
   if (!loc) {
     return {
-      title: "Luxury Wedding Photography & Films | Paneventz",
+      title: brandTitle("Luxury Wedding Photography & Films"),
     };
   }
 
-  const title = loc.headline || `Luxury Wedding Photographer in ${loc.name} | Paneventz`;
+  const title = brandTitle(loc.headline || `Luxury Wedding Photographer in ${loc.name}`);
   const description =
     loc.intro ||
     `Award-winning luxury wedding photography and cinematic films in ${loc.name}, capturing timeless love stories.`;

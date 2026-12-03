@@ -1,6 +1,8 @@
 import { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 
+export const revalidate = 3600; // refresh hourly so new blog posts and cities reach Google
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://paneventz.in";
 
