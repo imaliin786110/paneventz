@@ -13,14 +13,14 @@ export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Wedding Photography Packages & Pricing | Paneventz",
+    title: "Wedding Photography Packages & Pricing | Pan Eventz Weddings",
     description:
       "Explore bespoke wedding photography and 4K cinematography collections, pricing, and handcrafted deliverables by Paneventz.",
     alternates: {
       canonical: "https://paneventz.in/services",
     },
     openGraph: {
-      title: "Wedding Photography Packages & Pricing | Paneventz",
+      title: "Wedding Photography Packages & Pricing | Pan Eventz Weddings",
       description:
         "Explore bespoke wedding photography and 4K cinematography collections, pricing, and handcrafted deliverables by Paneventz.",
       url: "https://paneventz.in/services",

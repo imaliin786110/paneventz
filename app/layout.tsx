@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import { db } from "@/lib/db";
 import { serializeData } from "@/lib/utils";
+import { BRAND, BRAND_ALIASES, PARENT_BRAND, PARENT_URL, brandName, brandTitle } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
     console.error("Error fetching website settings:", e);
   }
 
-  const title = setting?.meta_title || "Paneventz | Luxury Wedding Photography & Films in India";
+  const title = brandTitle(setting?.meta_title);
   const description =
     setting?.meta_description ||
     "Timeless luxury wedding photography and cinematic love stories documented across Mumbai, Udaipur, Goa, and worldwide destinations.";
@@ -40,15 +41,17 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL("https://paneventz.in"),
     title: {
       default: title,
-      template: "%s | Paneventz",
+      // page titles already carry the brand (see lib/brand.ts), so no suffix is added here
+      template: "%s",
     },
     description,
     alternates: {
       canonical: "https://paneventz.in",
     },
-    authors: [{ name: "Paneventz Studio", url: "https://paneventz.in" }],
-    creator: "Paneventz",
-    publisher: "Paneventz",
+    applicationName: BRAND,
+    authors: [{ name: BRAND, url: "https://paneventz.in" }],
+    creator: BRAND,
+    publisher: PARENT_BRAND,
     formatDetection: {
       telephone: true,
       email: true,
@@ -58,7 +61,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       url: "https://paneventz.in",
-      siteName: setting?.studio_name || "Paneventz",
+      siteName: brandName(setting?.studio_name),
       locale: "en_IN",
       type: "website",
       images: [
@@ -66,7 +69,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: "https://paneventz.in/images/1.jpg",
           width: 1200,
           height: 630,
-          alt: "Paneventz Luxury Wedding Photography and Cinematic Films",
+          alt: "Pan Eventz Weddings - Luxury Wedding Photography and Cinematic Films",
         },
       ],
     },
@@ -116,7 +119,8 @@ export default async function RootLayout({
         "@type": "WebSite",
         "@id": "https://paneventz.in/#website",
         "url": "https://paneventz.in",
-        "name": setting?.studio_name || "Paneventz",
+        "name": brandName(setting?.studio_name),
+        "alternateName": BRAND_ALIASES,
         "description":
           setting?.meta_description ||
           "Timeless luxury wedding photography and cinematic love stories documented across Mumbai, Udaipur, Goa, and worldwide destinations.",
@@ -128,8 +132,16 @@ export default async function RootLayout({
       {
         "@type": "ProfessionalService",
         "@id": "https://paneventz.in/#organization",
-        "name": setting?.studio_name || "Paneventz",
-        "legalName": "Paneventz Luxury Wedding Photography & Films",
+        "name": brandName(setting?.studio_name),
+        "alternateName": BRAND_ALIASES,
+        "legalName": "Pan Eventz",
+        "parentOrganization": {
+          "@type": "Organization",
+          "@id": `${PARENT_URL}/#organization`,
+          "name": PARENT_BRAND,
+          "url": PARENT_URL,
+        },
+        "founder": { "@type": "Person", "name": "Imran Mirza" },
         "url": "https://paneventz.in",
         "logo": "https://paneventz.in/images/1.jpg",
         "image": "https://paneventz.in/images/hero.webp",
@@ -175,7 +187,7 @@ export default async function RootLayout({
           },
         ],
         "sameAs": [
-          "https://www.paneventz.com",
+          PARENT_URL,
         ],
       },
     ],

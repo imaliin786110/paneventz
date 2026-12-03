@@ -11,14 +11,14 @@ export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Client Agreement & Booking Terms | Paneventz",
+    title: "Client Agreement & Booking Terms | Pan Eventz Weddings",
     description:
       "Review our transparent wedding photography reservation, payment schedule, delivery timeline, and master copyright policies.",
     alternates: {
       canonical: "https://paneventz.in/terms",
     },
     openGraph: {
-      title: "Client Agreement & Booking Terms | Paneventz",
+      title: "Client Agreement & Booking Terms | Pan Eventz Weddings",
       description:
         "Review our transparent wedding photography reservation, payment schedule, delivery timeline, and master copyright policies.",
       url: "https://paneventz.in/terms",
