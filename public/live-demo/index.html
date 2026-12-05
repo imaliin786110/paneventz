@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paneventz Live demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, confident studio tool, a photographer showing his own system
+   IDEA: a wedding contact sheet that comes alive: frames arrive, get developed, land in the couple's album
+   PICTURE: live camera strip + big before/after frame + a phone showing the client's link
+   COLOUR and TYPE: white / deep night, wine #7a1f3d dominant accent, antique gold support; Cormorant headings, Manrope text
+   LAYOUT: three numbered-by-name sections stacked, each a full-width band; studio is 2/3 image + 1/3 controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--bg2:light-dark(#f6f1f2,#1d1719);--ink:light-dark(#1d1418,#f3ecee);--mute:light-dark(#6c5e63,#b5a7ac);--wine:light-dark(#7a1f3d,#e07a9b);--gold:light-dark(#9a6b22,#d9ad62);--line:light-dark(#e6dcdf,#352b2f);--ok:light-dark(#1f6b4a,#6fd3a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}
+p{margin:.3em 0 .8em;max-width:68ch}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.band.alt{background:var(--bg2)}
+.wrap{max-width:1240px;margin:0 auto}
+.small{font-size:13px;color:var(--mute)}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.nav a{color:var(--wine);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+button,select,.btn{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--wine);border-color:var(--wine);color:light-dark(#fff,#1a0d12)}
+button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-within{outline:3px solid var(--gold);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--wine);height:28px}
+.status{display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--gold);flex:none}.dot.ok{background:var(--ok)}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:16px}
+.frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer;text-align:left;padding:0;min-height:0;font-weight:400}
+.frame img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--bg2)}
+.frame .meta{padding:8px 10px;font-size:13px}.frame .st{font-weight:700;color:var(--gold)}.frame .st.ok{color:var(--ok)}
+.frame.sel{outline:3px solid var(--wine)}
+.empty{border:1px dashed var(--line);border-radius:12px;aspect-ratio:3/2;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.studio{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:16px}
+.ba{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:3/2}
+.ba canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ba .after{clip-path:inset(0 0 0 50%)}
+.ba .bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:#fff;pointer-events:none;box-shadow:0 0 6px #0008}
+.ba .lab{position:absolute;top:10px;font:700 13px Manrope;color:#fff;background:#0009;padding:4px 10px;border-radius:999px}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ctl label{display:block;font-weight:600;margin-top:14px;font-size:15px}
+.ctl .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.times{font-size:13px;color:var(--mute);margin-top:12px;line-height:1.7}
+.client{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:start;margin-top:16px}
+.phone{width:min(360px,100%);margin:0 auto;border:10px solid light-dark(#1d1418,#3a2f33);border-radius:38px;height:680px;overflow:hidden;background:var(--bg);position:relative;box-shadow:0 24px 50px -20px #0006}
+.scr{position:absolute;inset:0;overflow-y:auto;padding:18px 14px}
+.lock{display:flex;flex-direction:column;justify-content:center;text-align:center;height:100%;gap:12px}
+.lock h3{font:700 30px "Cormorant Garamond",serif;margin:0}
+.lock input{font:16px Manrope;min-height:46px;border-radius:10px;border:1px solid var(--line);padding:0 12px;background:var(--bg);color:var(--ink)}
+.err{color:#c0392b;font-size:13px;min-height:18px}
+.chead{text-align:center;margin-bottom:10px}.chead h3{font:700 26px "Cormorant Garamond",serif;margin:0}
+.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}.tabs button{flex:1;min-height:40px;padding:0 6px;font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--wine);color:light-dark(#fff,#1a0d12);border-color:var(--wine)}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cg button{padding:0;border:0;border-radius:8px;overflow:hidden;position:relative;min-height:0;background:var(--bg2)}
+.cg img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.new{position:absolute;top:6px;left:6px;background:var(--wine);color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px}
+.lb{position:absolute;inset:0;background:#000e;display:none;flex-direction:column;justify-content:center;padding:10px;gap:10px;z-index:3}
+.lb.on{display:flex}.lb img{width:100%;border-radius:6px}
+.faces{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.faces button{padding:0;width:56px;height:56px;border-radius:50%;overflow:hidden;min-height:0}
+.faces img{width:100%;height:100%;object-fit:cover}
+table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px}
+.pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:12px;overflow:hidden;position:relative}.pair img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}.pair span{position:absolute;bottom:8px;font:700 12px Manrope;color:#fff;background:#0009;padding:3px 8px;border-radius:999px}
+.steps{display:grid;gap:10px;margin:0;padding:0;list-style:none}.steps li{border-left:3px solid var(--gold);padding:4px 0 4px 12px}
+@media(max-width:860px){.studio,.client{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.frame,.cg button{animation:in .5s ease both}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Paneventz Live: shoot on camera, the couple sees it touched up within seconds</h1>
+<p>A working demo of the new live gallery, built only with free tools. Everything on this page runs in your browser: free face AI (face-api.js, the same library your site already uses) and our own touch-up code. No paid API, no token limits.</p>
+<p class="small">Demo photos are your website images, made darker, cooler and flatter so they look like straight-from-camera files.</p>
+<nav class="nav"><a href="#camera">1. Camera feed</a><a href="#studio">2. Auto touch-up</a><a href="#pairs">All photos before/after</a><a href="#client">3. Client link preview</a><a href="#stack">4. Free tools used</a></nav>
+</div></header>
+
+<section class="band alt" id="camera"><div class="wrap">
+<h2>1. Camera feed: photos arrive as you shoot</h2>
+<p>In the real build, the camera sends each photo over Wi-Fi (its built-in FTP). Here we simulate a shoot: each photo lands, faces are detected, the auto touch-up runs, and it goes live in the client link.</p>
+<div class="status" id="stat"><span class="dot"></span><span>Loading free face AI models (about 12 MB, first time only)…</span></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="shoot" disabled>Start shoot</button><button id="reset" disabled>Reset</button></div>
+<div class="strip" id="strip"></div>
+</div></section>
+
+<section class="band" id="studio"><div class="wrap">
+<h2>2. Auto touch-up: tap any photo, drag to compare</h2>
+<p>Left is the camera original, right is the automatic edit. Change the settings to see what each step does. The settings you pick here become the event's style for every new photo.</p>
+<div class="studio">
+<div>
+<div class="ba" id="ba"><canvas id="cB"></canvas><canvas id="cA" class="after"></canvas><div class="bar" id="bar"></div><span class="lab" style="left:10px">Camera original</span><span class="lab" style="right:10px">Auto touch-up</span><input type="range" id="slide" min="0" max="100" value="50" aria-label="Before and after divider"></div>
+<div class="times" id="times">Tap a photo from the camera feed to open it here.</div>
+</div>
+<div class="ctl">
+<label for="oNr">Noise cleanup (green/colour noise + grain): <span id="vNr">70</span></label><input type="range" id="oNr" min="0" max="100" value="70">
+<label><input type="checkbox" id="oColor" checked> White balance + exposure (auto)</label>
+<label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">60</span></label><input type="range" id="oSkin" min="0" max="100" value="60">
+<label for="oGrade">Colour grade (Paneventz look)</label>
+<div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="none">No grade</option></select>
+<label class="btn" style="display:inline-flex;align-items:center;margin:0">Load .cube LUT<input type="file" id="oCube" accept=".cube" hidden></label></div>
+<label for="oGs">Grade strength: <span id="vGs">80</span></label><input type="range" id="oGs" min="0" max="100" value="80">
+<label for="oBg">Background soften + vignette: <span id="vBg">35</span></label><input type="range" id="oBg" min="0" max="100" value="35">
+<label><input type="checkbox" id="oBox"> Show detected faces</label>
+<div class="row" style="margin-top:16px"><button class="pri" id="applyAll">Use this style for the whole event</button></div>
+<p class="small" id="cubeNote">Tip: export your own look from Lightroom or Photoshop as a .cube file and load it here.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="pairs"><div class="wrap">
+<h2>Every photo, before and after</h2>
+<p>The same automatic steps run on every photo as it arrives: noise cleanup, white balance and exposure, natural skin, cinematic grade, background soften and a light sharpen.</p>
+<div class="pairs" id="pairGrid"></div>
+</div></section>
+
+<section class="band" id="client"><div class="wrap">
+<h2>3. Client link preview: what the couple opens</h2>
+<div class="client">
+<div>
+<p>This is the private link you'd post on your story, for example <b>paneventz.in/live/zoya-ayaan</b>. It asks for the password first. New photos appear on their own while you are still shooting.</p>
+<ul class="steps">
+<li><b>Bride &amp; Groom</b>: face AI finds every photo with the couple. For this demo the bride is enrolled from photo 1 and the groom from photo 2.</li>
+<li><b>All photos</b>: every touched-up photo from the event.</li>
+<li><b>Find me</b>: a guest uploads a selfie (or taps a sample face) and sees only their photos.</li>
+</ul>
+<p class="small">Demo password: <b>zoya2026</b></p>
+</div>
+<div class="phone"><div class="scr" id="scr"></div><div class="lb" id="lb"><img id="lbImg" alt="Selected photo"><button id="lbClose">Close</button><p class="small" style="color:#ddd;text-align:center">Full-size download works on the real site.</p></div></div>
+</div>
+</div></section>
+
+<section class="band alt" id="stack"><div class="wrap">
+<h2>4. Free tools for the real build</h2>
+<p>Every part has a free option. Free plans still have limits, so these are the ones to know.</p>
+<table class="stack"><thead><tr><th>Part</th><th>Free tool</th><th>Where it runs</th><th>Limit to know</th></tr></thead><tbody>
+<tr><td>Camera to server</td><td>SFTPGo (open-source FTP server)</td><td>Oracle Cloud Always Free VM, or your laptop at the venue</td><td>Needs internet at the venue (phone hotspot is fine)</td></tr>
+<tr><td>Auto touch-up</td><td>This page's code (colour, skin, grade, background) moved to the server with sharp/OpenCV</td><td>Same free VM, or the admin's browser</td><td>Not as strong as paid pro retouch on difficult skin</td></tr>
+<tr><td>Face recognition</td><td>face-api.js (MIT licence, already in your site)</td><td>Free VM or browser</td><td>Weaker on side profiles than paid APIs</td></tr>
+<tr><td>Photo storage</td><td>Google Drive API (you already use it) or Cloudflare R2 free tier</td><td>Cloud</td><td>Drive 15 GB free; R2 10 GB free</td></tr>
+<tr><td>Database</td><td>Neon Postgres free (already used)</td><td>Cloud</td><td>Small storage cap on free plan</td></tr>
+<tr><td>Website + client link</td><td>Your Next.js site on Render free</td><td>Cloud</td><td>Free plan sleeps when idle, so the first open is slow</td></tr>
+</tbody></table>
+<p class="small">Free-plan limits change; check each provider's current terms before launch.</p>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script>
+{
+const PH=[['p1','Bride portrait'],['p2','Groom portrait'],['p3','Couple, candid'],['p4','Couple, close'],['p5','Couple, venue'],['p6','Couple, reception'],['p7','Varmala crowd']];
+const $=id=>document.getElementById(id);
+const photos=[];let ai=false,sel=null,shootTimer=null,bride=null,groom=null,customLut=null,unlocked=false,tab='couple',seen=new Set(),findRes=null;
+const opts=()=>({nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
+let eventOpts=opts();
+const load=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
+function setStat(t,ok){$('stat').innerHTML='<span class="dot'+(ok?' ok':'')+'"></span><span></span>';$('stat').lastChild.textContent=t}
+
+/* ---------- image helpers ---------- */
+function toCanvas(img,max){const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c}
+function blurCh(a,w,h,r){const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*r+1;
+ for(let y=0;y<h;y++){let s=0,row=y*w;for(let x=-r;x<=r;x++)s+=a[row+Math.min(w-1,Math.max(0,x))];for(let x=0;x<w;x++){t[row+x]=s/n;s+=a[row+Math.min(w-1,x+r+1)]-a[row+Math.max(0,x-r)]}}
+ for(let x=0;x<w;x++){let s=0;for(let y=-r;y<=r;y++)s+=t[Math.min(h-1,Math.max(0,y))*w+x];for(let y=0;y<h;y++){o[y*w+x]=s/n;s+=t[Math.min(h-1,y+r+1)*w+x]-t[Math.max(0,y-r)*w+x]}}return o}
+function blurRGB(d,w,h,r,passes){const ch=[0,1,2].map(c=>{let a=new Float32Array(w*h);for(let i=0;i<w*h;i++)a[i]=d[i*4+c];for(let p=0;p<passes;p++)a=blurCh(a,w,h,r);return a});return ch}
+
+/* ---------- colour grade presets as 3D LUTs ---------- */
+const cl=v=>v<0?0:v>1?1:v;
+const sCurve=(v,k)=>cl(v+k*(v-.5)*(1-Math.abs(2*v-1)));
+const PRE={
+ warm:(r,g,b)=>{r=sCurve(r,.25);g=sCurve(g,.22);b=sCurve(b,.2);const l=.3*r+.59*g+.11*b;r+=.05*l+.015;g+=.015*l;b-=.03*l;const s=1.08;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
+ cine:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=Math.max(0,1-l*1.8),hi=Math.max(0,l*1.6-.6);const sk=(r>g&&g>b&&r-b>.08)?1:0;r=sCurve(r,.3);g=sCurve(g,.28);b=sCurve(b,.26);r+=-.025*sh*(1-sk)+.045*hi;g+=.012*sh+.018*hi;b+=.045*sh*(1-sk)-.03*hi;r=.025+r*.965;g=.022+g*.968;b=.03+b*.96;const L2=.3*r+.59*g+.11*b,s=.94;return[cl(L2+(r-L2)*s),cl(L2+(g-L2)*s),cl(L2+(b-L2)*s)]},
+ royal:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=1-l,hi=l;r=sCurve(r,.35)-.04*sh+.06*hi;g=sCurve(g,.33)+.01*sh+.015*hi;b=sCurve(b,.3)+.06*sh-.05*hi;return[cl(r),cl(g),cl(b)]},
+ haldi:(r,g,b)=>{const l=.3*r+.59*g+.11*b;r=sCurve(r,.15)+.06*l;g=sCurve(g,.15)+.035*l;b=sCurve(b,.12)-.06*l;const s=1.15;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
+ pastel:(r,g,b)=>{r=.06+r*.9;g=.06+g*.9;b=.07+b*.9;const l=.3*r+.59*g+.11*b,s=.82;r+=.02;b+=.015;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]}};
+const lutCache={};
+function makeLut(fn,N=33){const t=new Float32Array(N*N*N*3);let k=0;for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const o=fn(r/(N-1),g/(N-1),b/(N-1));t[k++]=o[0];t[k++]=o[1];t[k++]=o[2]}return{N,t}}
+function parseCube(txt){let N=0;const v=[];for(const line of txt.split(/\r?\n/)){const s=line.trim();if(!s||s[0]=='#')continue;if(/^LUT_3D_SIZE/i.test(s)){N=parseInt(s.split(/\s+/)[1]);continue}if(/^[A-Z_]/i.test(s))continue;const p=s.split(/\s+/).map(Number);if(p.length===3&&p.every(isFinite))v.push(...p)}if(!N||v.length!==N*N*N*3)throw new Error('bad');return{N,t:Float32Array.from(v)}}
+function lutFor(name){if(name==='cube'&&customLut)return customLut;if(!PRE[name])return null;return lutCache[name]||(lutCache[name]=makeLut(PRE[name]))}
+function applyLut(L,r,g,b,out){const N=L.N,t=L.t,m=N-1;const x=r*m,y=g*m,z=b*m;const x0=Math.min(m-1,x|0),y0=Math.min(m-1,y|0),z0=Math.min(m-1,z|0),fx=x-x0,fy=y-y0,fz=z-z0;
+ for(let c=0;c<3;c++){const I=(xx,yy,zz)=>t[((zz*N+yy)*N+xx)*3+c];
+  const c00=I(x0,y0,z0)*(1-fx)+I(x0+1,y0,z0)*fx,c10=I(x0,y0+1,z0)*(1-fx)+I(x0+1,y0+1,z0)*fx,c01=I(x0,y0,z0+1)*(1-fx)+I(x0+1,y0,z0+1)*fx,c11=I(x0,y0+1,z0+1)*(1-fx)+I(x0+1,y0+1,z0+1)*fx;
+  out[c]=(c00*(1-fy)+c10*fy)*(1-fz)+(c01*(1-fy)+c11*fy)*fz}}
+
+/* ---------- the auto touch-up pipeline ---------- */
+function touchUp(p,o,max){
+ const T={};let t0=performance.now();
+ const c=toCanvas(p.img,max),w=c.width,h=c.height,ctx=c.getContext('2d',{willReadFrequently:true}),im=ctx.getImageData(0,0,w,h),d=im.data,n=w*h;
+ const sc=w/p.fw, faces=p.faces.map(f=>({x:f.box.x*sc,y:f.box.y*sc,w:f.box.width*sc,h:f.box.height*sc}));
+ if(o.nr>0){ // 1. noise cleanup: strong colour (green/magenta) noise removal + gentle edge-aware grain cleanup
+  const Y=new Float32Array(n),Cb=new Float32Array(n),Cr=new Float32Array(n);
+  for(let i=0;i<n;i++){const j=i*4,R=d[j],G=d[j+1],B=d[j+2];Y[i]=.299*R+.587*G+.114*B;Cb[i]=B-Y[i];Cr[i]=R-Y[i]}
+  const rc=Math.max(2,Math.round(w/450));let cb=blurCh(blurCh(Cb,w,h,rc),w,h,rc),cr=blurCh(blurCh(Cr,w,h,rc),w,h,rc);
+  const yb=blurCh(Y,w,h,1),sg=2*7*7,ka=o.nr,ky=o.nr*.7;
+  for(let i=0;i<n;i++){const df=yb[i]-Y[i];const y=Y[i]+df*ky*Math.exp(-df*df/sg);const b=Cb[i]+(cb[i]-Cb[i])*ka,r=Cr[i]+(cr[i]-Cr[i])*ka;
+   const j=i*4,R=y+r,B=y+b,G=(y-.299*R-.114*B)/.587;d[j]=R;d[j+1]=G;d[j+2]=B}
+ }
+ T.nr=performance.now()-t0;t0=performance.now();
+ if(o.color){ // 2. exposure + white balance (gray world, partial so warm wedding light stays warm) + soft highlight roll-off
+  const H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];for(let i=0;i<n;i+=3){H[0][d[i*4]]++;H[1][d[i*4+1]]++;H[2][d[i*4+2]]++}
+  const cnt=Math.ceil(n/3),pc=(hh,q)=>{let s=0;for(let v=0;v<256;v++){s+=hh[v];if(s>=q*cnt)return v}return 255};
+  const lo=H.map(hh=>pc(hh,.003)),hi=H.map(hh=>pc(hh,.997));
+  const mean=[0,0,0];let k7=0;for(let i=0;i<n;i+=7){k7++;for(let k=0;k<3;k++)mean[k]+=cl((d[i*4+k]-lo[k])/Math.max(1,hi[k]-lo[k]))}
+  for(let k=0;k<3;k++)mean[k]/=k7;
+  const m=(mean[0]+mean[1]+mean[2])/3,gain=mean.map(v=>1+.55*(m/Math.max(1e-3,v)-1));
+  gain[0]*=1.025;gain[2]*=.975; // keep a touch of natural warmth
+  const gam=Math.min(1.45,Math.max(.65,Math.log(.46)/Math.log(Math.max(.05,Math.min(.95,m)))));
+  const tab=[0,1,2].map(k=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo[k])/Math.max(1,hi[k]-lo[k]));x=Math.pow(x,gam)*gain[k];if(x>.85)x=.85+.15*Math.tanh((x-.85)/.15);a[v]=255*cl(x)}return a});
+  for(let i=0;i<n;i++){const j=i*4;d[j]=tab[0][d[j]];d[j+1]=tab[1][d[j+1]];d[j+2]=tab[2][d[j+2]]}
+ }
+ T.color=performance.now()-t0;t0=performance.now();
+ let skinMask=null;
+ if(o.skin>0&&faces.length){ // 3. natural skin: even out tone (redness/patches) + texture-keeping smoothing, faces and neck only
+  const mk=new Float32Array(n);let sCb=0,sCr=0,sN=0;
+  for(const f of faces){const x0=Math.max(0,f.x-f.w*.35|0),x1=Math.min(w,f.x+f.w*1.35|0),y0=Math.max(0,f.y-f.h*.3|0),y1=Math.min(h,f.y+f.h*1.9|0);
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=(y*w+x)*4,R=d[j],G=d[j+1],B=d[j+2];const cbv=128-.1687*R-.3313*G+.5*B,crv=128+.5*R-.4187*G-.0813*B;if(cbv>=75&&cbv<=132&&crv>=133&&crv<=178&&R>60){mk[y*w+x]=1;sCb+=cbv;sCr+=crv;sN++}}}
+  const fw=Math.max(...faces.map(f=>f.w)),r=Math.max(2,Math.round(fw/50));
+  skinMask=blurCh(blurCh(mk,w,h,r),w,h,r);const bl=blurRGB(d,w,h,r,2),sig=2*20*20;
+  const mCb=sN?sCb/sN:110,mCr=sN?sCr/sN:150;
+  for(let i=0;i<n;i++){const a=skinMask[i]*o.skin;if(a<.01)continue;const j=i*4;
+   // tone: pull chroma 35% toward the face's average skin colour (removes blotchy red / green patches)
+   let R=d[j],G=d[j+1],B=d[j+2];const Yv=.299*R+.587*G+.114*B;let cbv=128-.1687*R-.3313*G+.5*B,crv=128+.5*R-.4187*G-.0813*B;
+   cbv+=(mCb-cbv)*.35*a;crv+=(mCr-crv)*.35*a;R=Yv+1.402*(crv-128);G=Yv-.344136*(cbv-128)-.714136*(crv-128);B=Yv+1.772*(cbv-128);
+   // smoothing: blend toward blur only where the difference is small (keeps pores, eyes, lips, hair edges)
+   const A=a*.7,v=[R,G,B];for(let k=0;k<3;k++){const df=bl[k][i]-v[k];v[k]+=df*A*Math.exp(-df*df/sig)}
+   d[j]=v[0];d[j+1]=v[1];d[j+2]=v[2]}
+ }
+ T.skin=performance.now()-t0;t0=performance.now();
+ const L=lutFor(o.grade);
+ if(L&&o.gs>0){const out=[0,0,0];for(let i=0;i<n;i++){const j=i*4,r=d[j]/255,g=d[j+1]/255,b=d[j+2]/255;applyLut(L,r,g,b,out);
+  const k=o.gs*(skinMask?1-.4*skinMask[i]:1); // 4. grade, a little lighter on skin so tones stay natural
+  d[j]=255*(r+(out[0]-r)*k);d[j+1]=255*(g+(out[1]-g)*k);d[j+2]=255*(b+(out[2]-b)*k)}}
+ T.grade=performance.now()-t0;t0=performance.now();
+ if(o.bg>0){ // 5. subject mask from faces, soft blur + darken outside it
+  const gw=Math.ceil(w/8),gh=Math.ceil(h/8),sm=new Float32Array(gw*gh);
+  for(const f of faces){const cx=(f.x+f.w/2)/8,cy=(f.y+f.h*2)/8,rx=f.w*1.7/8,ry=f.h*3.2/8;for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const q=((x-cx)/rx)**2+((y-cy)/ry)**2;if(q<1)sm[y*gw+x]=1}}
+  const sb=blurCh(blurCh(sm,gw,gh,3),gw,gh,3),bl=faces.length?blurRGB(d,w,h,Math.max(2,Math.round(w/220)),2):null;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=i*4;const s=faces.length?Math.min(1,sb[Math.min(gh-1,y>>3)*gw+Math.min(gw-1,x>>3)]*1.3):1;const out=1-s;
+   const vx=x/w-.5,vy=y/h-.5,vig=1-o.bg*.45*Math.max(0,(vx*vx+vy*vy)*2.2-.12);
+   for(let k=0;k<3;k++){let v=d[j+k];if(bl)v+=(bl[k][i]-v)*out*o.bg;d[j+k]=v*vig}}
+ }
+ T.bg=performance.now()-t0;t0=performance.now();
+ { // 6. light finishing sharpen on detail (not on skin)
+  const Y=new Float32Array(n);for(let i=0;i<n;i++){const j=i*4;Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2]}
+  const yb=blurCh(Y,w,h,1);for(let i=0;i<n;i++){const s=(Y[i]-yb[i])*.45*(skinMask?1-skinMask[i]:1),j=i*4;d[j]+=s;d[j+1]+=s;d[j+2]+=s}
+ }
+ T.sharp=performance.now()-t0;
+ ctx.putImageData(im,0,0);
+ if(o.box){ctx.strokeStyle='#ffd36b';ctx.lineWidth=Math.max(2,w/400);for(const f of faces)ctx.strokeRect(f.x,f.y,f.w,f.h)}
+ return{c,T};
+}
+
+/* ---------- face AI ---------- */
+const dist=(a,b)=>{let s=0;for(let i=0;i<a.length;i++){const q=a[i]-b[i];s+=q*q}return Math.sqrt(s)};
+const TH=.5;
+async function detect(p){const c=toCanvas(p.img,900);p.fw=c.width;p.fc=c;
+ if(!ai){p.faces=[];return}
+ const r=await faceapi.detectAllFaces(c,new faceapi.SsdMobilenetv1Options({minConfidence:.45})).withFaceLandmarks().withFaceDescriptors();
+ p.faces=r.map(x=>({box:x.detection.box,desc:x.descriptor}))}
+function biggest(p){return p.faces.slice().sort((a,b)=>b.box.width-a.box.width)[0]}
+function tagAll(){for(const p of photos){p.bride=!!(bride&&p.faces.some(f=>dist(f.desc,bride)<TH));p.groom=!!(groom&&p.faces.some(f=>dist(f.desc,groom)<TH))}}
+function crop(p,f){const c=document.createElement('canvas');c.width=c.height=96;const pad=f.box.width*.25;c.getContext('2d').drawImage(p.fc,f.box.x-pad,f.box.y-pad,f.box.width+2*pad,f.box.height+2*pad,0,0,96,96);return c.toDataURL('image/jpeg',.85)}
+
+/* ---------- camera feed ---------- */
+function drawPairs(){$('pairGrid').innerHTML=photos.filter(p=>p.edited).map(p=>'<div class="pair"><img alt="'+p.t+' before" src="'+p.src+'"><img alt="'+p.t+' after" src="'+p.edited+'"><span style="left:8px">Before</span><span style="right:8px">After</span></div>').join('')||'<p class="small">Photos appear here as they arrive from the camera.</p>'}
+function drawStrip(){drawPairs();const s=$('strip');s.innerHTML=PH.map(([id,t],i)=>{const p=photos.find(q=>q.id===id);if(!p)return'<div class="empty">Waiting for shot '+(i+1)+'</div>';
+ const tags=[p.bride&&'Bride',p.groom&&'Groom'].filter(Boolean).join(' + ');
+ return'<button class="frame'+(sel===p?' sel':'')+'" data-id="'+id+'"><img alt="'+t+'" src="'+(p.edited||p.src)+'"><div class="meta"><div>'+t+'</div><div class="st'+(p.status==='Live in client link'?' ok':'')+'">'+p.status+'</div><div class="small">'+p.faces.length+' face'+(p.faces.length===1?'':'s')+(tags?' · '+tags:'')+'</div></div></button>'}).join('')}
+$('strip').addEventListener('click',e=>{const b=e.target.closest('.frame');if(!b)return;sel=photos.find(p=>p.id===b.dataset.id);drawStrip();renderStudio();$('studio').scrollIntoView({behavior:'smooth'})});
+async function arrive(i){const[id,t]=PH[i];const src='img/'+id+'.jpg';const p={id,t,src,status:'Received from camera',faces:[]};p.img=await load(src);photos.push(p);drawStrip();
+ const t0=performance.now();p.status='Finding faces…';drawStrip();await detect(p);
+ if(id==='p1'&&p.faces.length)bride=biggest(p).desc;if(id==='p2'&&p.faces.length)groom=biggest(p).desc;tagAll();
+ p.status='Touching up…';drawStrip();await new Promise(r=>setTimeout(r,30));
+ p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88);p.ms=Math.round(performance.now()-t0);
+ p.status='Live in client link';drawStrip();drawClient();if(!sel){sel=p;renderStudio()}}
+async function shoot(){reset();$('shoot').disabled=true;for(let i=0;i<PH.length;i++){await arrive(i);await new Promise(r=>shootTimer=setTimeout(r,900))}$('shoot').disabled=false;$('shoot').textContent='Shoot again'}
+function reset(){photos.length=0;sel=null;bride=groom=null;seen.clear();findRes=null;drawStrip();drawClient();const g=$('cB').getContext('2d');$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999)}
+$('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);reset()};
+
+/* ---------- studio ---------- */
+let rq=0;
+function renderStudio(){if(!sel)return;const id=++rq;requestAnimationFrame(()=>{if(id!==rq)return;const o=opts();
+ const b=toCanvas(sel.img,1400),{c,T}=touchUp(sel,o,1400);for(const[cv,src]of[[$('cB'),b],[$('cA'),c]]){cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0)}
+ $('times').textContent=sel.t+' · '+sel.faces.length+' face(s) found · noise '+Math.round(T.nr)+' ms · colour '+Math.round(T.color)+' ms · skin '+Math.round(T.skin)+' ms · grade '+Math.round(T.grade)+' ms · background '+Math.round(T.bg)+' ms · sharpen '+Math.round(T.sharp)+' ms (in your browser, no server)'})}
+for(const[k,v]of[['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
+for(const k of['oColor','oGrade','oBox'])$(k).addEventListener('change',renderStudio);
+$('slide').addEventListener('input',e=>{const v=e.target.value;$('cA').style.clipPath='inset(0 0 0 '+v+'%)';$('bar').style.left=v+'%'});
+$('oCube').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{customLut=parseCube(await f.text());let o=$('oGrade').querySelector('[value=cube]');if(!o){o=document.createElement('option');o.value='cube';$('oGrade').append(o)}o.textContent='Your LUT: '+f.name;$('oGrade').value='cube';$('cubeNote').textContent='Loaded '+f.name+' ('+customLut.N+'×'+customLut.N+'×'+customLut.N+').';renderStudio()}catch(err){$('cubeNote').textContent='That file is not a 3D .cube LUT. Try exporting a 3D LUT from Lightroom or Photoshop.'}});
+$('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
+
+/* ---------- client phone ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function drawClient(){const s=$('scr');
+ if(!unlocked){s.innerHTML='<form class="lock" id="lockF"><div class="small">Private gallery</div><h3>Zoya &amp; Ayaan</h3><div class="small">Wedding · Mumbai</div><input type="password" id="pw" placeholder="Enter password" aria-label="Gallery password" autocomplete="off"><div class="err" id="pwErr"></div><button class="pri">Open gallery</button></form>';
+  $('lockF').onsubmit=e=>{e.preventDefault();if($('pw').value.trim()==='zoya2026'){unlocked=true;drawClient()}else $('pwErr').textContent='Wrong password. Ask your photographer.'};return}
+ const live=photos.filter(p=>p.edited),couple=live.filter(p=>p.bride||p.groom);
+ let list=tab==='couple'?couple:tab==='all'?live:(findRes||[]);
+ let h='<div class="chead"><div class="small">Paneventz · Live</div><h3>Zoya &amp; Ayaan</h3><div class="small">'+live.length+' photos so far · updates live</div></div><div class="tabs" role="group" aria-label="Gallery view">'+
+  [['couple','Couple ('+couple.length+')'],['all','All ('+live.length+')'],['find','Find me']].map(([k,l])=>'<button data-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+esc(l)+'</button>').join('')+'</div>';
+ if(tab==='find'){const chips=[];for(const p of live)for(const f of p.faces){if(chips.length<10)chips.push([p.id,p.faces.indexOf(f),crop(p,f)])}
+  h+='<p class="small" style="margin:4px 0">Upload a selfie, or tap a sample face:</p><label class="btn" style="display:flex;align-items:center;justify-content:center">Upload selfie<input type="file" id="selfie" accept="image/*" hidden></label><div class="faces">'+chips.map(([pid,fi,u])=>'<button data-pid="'+pid+'" data-fi="'+fi+'" aria-label="Sample face"><img alt="" src="'+u+'"></button>').join('')+'</div><div class="small" id="findMsg">'+(findRes?findRes.length+' photo(s) found with this face':'')+'</div>'}
+ if(!list.length&&tab!=='find')h+='<p class="small" style="text-align:center;margin-top:30px">'+(live.length?'No photos with the couple yet.':'Waiting for the first photo from the camera…')+'</p>';
+ h+='<div class="cg">'+list.map(p=>'<button data-open="'+p.id+'" aria-label="Open '+esc(p.t)+'"><img alt="'+esc(p.t)+'" src="'+p.edited+'">'+(seen.has(p.id)?'':'<span class="new">New</span>')+'</button>').join('')+'</div>';
+ s.innerHTML=h;setTimeout(()=>list.forEach(p=>seen.add(p.id)),4000);
+ const sf=$('selfie');if(sf)sf.onchange=async e=>{const f=e.target.files[0];if(!f)return;$('findMsg').textContent='Checking your face…';try{const im=await load(URL.createObjectURL(f));const c=toCanvas(im,700);const r=ai&&await faceapi.detectSingleFace(c,new faceapi.SsdMobilenetv1Options({minConfidence:.4})).withFaceLandmarks().withFaceDescriptor();if(!r){$('findMsg').textContent='No face found in that photo. Try a clear front selfie.';return}find(r.descriptor)}catch(err){$('findMsg').textContent='Could not read that image.'}};
+}
+function find(desc){findRes=photos.filter(p=>p.edited&&p.faces.some(f=>dist(f.desc,desc)<TH));drawClient()}
+$('scr').addEventListener('click',e=>{const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;if(tab!=='find')findRes=null;drawClient();return}
+ const fc=e.target.closest('[data-pid]');if(fc){const p=photos.find(q=>q.id===fc.dataset.pid);find(p.faces[+fc.dataset.fi].desc);return}
+ const o=e.target.closest('[data-open]');if(o){$('lbImg').src=photos.find(q=>q.id===o.dataset.open).edited;$('lb').classList.add('on')}});
+$('lbClose').onclick=()=>$('lb').classList.remove('on');
+
+/* ---------- start ---------- */
+const MP=location.pathname.startsWith('/live-demo')?'/models':'models';
+drawStrip();drawClient();
+(async()=>{try{if(!window.faceapi)throw new Error('lib');await faceapi.nets.ssdMobilenetv1.loadFromUri(MP);await faceapi.nets.faceLandmark68Net.loadFromUri(MP);await faceapi.nets.faceRecognitionNet.loadFromUri(MP);ai=true;setStat('Face AI ready. Shooting has started.',true)}
+ catch(err){setStat('Face AI could not load here, so face features are off. Touch-up still works.',false)}
+ $('shoot').disabled=false;$('reset').disabled=false;shoot()})();
+}
+</script>
+</body>
+</html>
