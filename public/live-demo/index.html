@@ -68,6 +68,7 @@ input[type=range]{width:100%;accent-color:var(--wine);height:28px}
 table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px}
 .pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:12px;overflow:hidden;position:relative}.pair img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}.pair span{position:absolute;bottom:8px;font:700 12px Manrope;color:#fff;background:#0009;padding:3px 8px;border-radius:999px}
 .upl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:18px 0 4px}.btn.big{min-height:56px;font-size:18px;padding:0 26px;display:inline-flex;align-items:center;background:var(--wine);border-color:var(--wine);color:light-dark(#fff,#1a0d12)}
+.pbar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;max-width:520px}.pbar i{display:block;height:100%;width:0;background:var(--wine);transition:width .3s}
 .steps{display:grid;gap:10px;margin:0;padding:0;list-style:none}.steps li{border-left:3px solid var(--gold);padding:4px 0 4px 12px}
 @media(max-width:860px){.studio,.client{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
@@ -81,7 +82,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <p>A working demo of the new live gallery, built only with free tools. Everything on this page runs in your browser: free face AI (face-api.js, the same library your site already uses) and our own touch-up code. No paid API, no token limits.</p>
 <p class="small">Demo photos are your website images, made darker, cooler and flatter so they look like straight-from-camera files.</p>
 <div class="upl"><label class="btn pri big">Upload photos (JPEG or RAW)<input type="file" id="uploadTop" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><span class="small">Select one or many. CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2 and JPEG all work. Photos stay on your computer.</span></div>
-<div class="status" style="margin:4px 0" aria-live="polite"><span id="upStat"></span></div>
+<div class="status" style="margin:4px 0" aria-live="polite"><span id="upStat"></span></div><div class="pbar"><i id="upBar"></i></div>
 <nav class="nav"><a href="#camera">1. Camera feed</a><a href="#studio">2. Auto touch-up</a><a href="#pairs">All photos before/after</a><a href="#client">3. Client link preview</a><a href="#stack">4. Free tools used</a></nav>
 </div></header>
 
@@ -104,14 +105,14 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <div class="times" id="times">Tap a photo from the camera feed to open it here.</div>
 </div>
 <div class="ctl">
-<label for="oNr">Noise cleanup (green/colour noise + grain): <span id="vNr">70</span></label><input type="range" id="oNr" min="0" max="100" value="70">
-<label><input type="checkbox" id="oColor" checked> White balance + exposure (auto)</label>
-<label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">60</span></label><input type="range" id="oSkin" min="0" max="100" value="60">
+<label for="oNr">Noise cleanup (green/colour noise + grain): <span id="vNr">45</span></label><input type="range" id="oNr" min="0" max="100" value="45">
+<label><input type="checkbox" id="oColor" checked> White balance + exposure (auto, keeps warm ambience)</label>
+<label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">45</span></label><input type="range" id="oSkin" min="0" max="100" value="45">
 <label for="oGrade">Colour grade (Paneventz look)</label>
 <div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="none">No grade</option></select>
 <label class="btn" style="display:inline-flex;align-items:center;margin:0">Load .cube LUT<input type="file" id="oCube" accept=".cube" hidden></label></div>
-<label for="oGs">Grade strength: <span id="vGs">80</span></label><input type="range" id="oGs" min="0" max="100" value="80">
-<label for="oBg">Background soften + vignette: <span id="vBg">35</span></label><input type="range" id="oBg" min="0" max="100" value="35">
+<label for="oGs">Grade strength: <span id="vGs">70</span></label><input type="range" id="oGs" min="0" max="100" value="70">
+<label for="oBg">Background soften + vignette: <span id="vBg">10</span></label><input type="range" id="oBg" min="0" max="100" value="10">
 <label><input type="checkbox" id="oBox"> Show detected faces</label>
 <div class="row" style="margin-top:16px"><button id="markCouple">Mark faces in this photo as the couple</button><button class="pri" id="applyAll">Use this style for the whole event</button></div>
 <p class="small" id="cubeNote">Tip: export your own look from Lightroom or Photoshop as a .cube file and load it here.</p>
@@ -178,7 +179,7 @@ const cl=v=>v<0?0:v>1?1:v;
 const sCurve=(v,k)=>cl(v+k*(v-.5)*(1-Math.abs(2*v-1)));
 const PRE={
  warm:(r,g,b)=>{r=sCurve(r,.25);g=sCurve(g,.22);b=sCurve(b,.2);const l=.3*r+.59*g+.11*b;r+=.05*l+.015;g+=.015*l;b-=.03*l;const s=1.08;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
- cine:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=Math.max(0,1-l*1.8),hi=Math.max(0,l*1.6-.6);const sk=(r>g&&g>b&&r-b>.08)?1:0;r=sCurve(r,.3);g=sCurve(g,.28);b=sCurve(b,.26);r+=-.025*sh*(1-sk)+.045*hi;g+=.012*sh+.018*hi;b+=.045*sh*(1-sk)-.03*hi;r=.025+r*.965;g=.022+g*.968;b=.03+b*.96;const L2=.3*r+.59*g+.11*b,s=.94;return[cl(L2+(r-L2)*s),cl(L2+(g-L2)*s),cl(L2+(b-L2)*s)]},
+ cine:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=Math.max(0,1-l*2.5),hi=Math.max(0,(l-.45)/.55);const sk=(r>g&&g>b&&r-b>.06)?1:0;r=sCurve(r,.18);g=sCurve(g,.17);b=sCurve(b,.16);r+=.035*hi-.012*sh*(1-sk);g+=.015*hi+.004*sh;b+=-.025*hi+.02*sh*(1-sk);const L2=.3*r+.59*g+.11*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=1+.12*(1-(mx-mn));return[cl(L2+(r-L2)*s),cl(L2+(g-L2)*s),cl(L2+(b-L2)*s)]},
  royal:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=1-l,hi=l;r=sCurve(r,.35)-.04*sh+.06*hi;g=sCurve(g,.33)+.01*sh+.015*hi;b=sCurve(b,.3)+.06*sh-.05*hi;return[cl(r),cl(g),cl(b)]},
  haldi:(r,g,b)=>{const l=.3*r+.59*g+.11*b;r=sCurve(r,.15)+.06*l;g=sCurve(g,.15)+.035*l;b=sCurve(b,.12)-.06*l;const s=1.15;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
  pastel:(r,g,b)=>{r=.06+r*.9;g=.06+g*.9;b=.07+b*.9;const l=.3*r+.59*g+.11*b,s=.82;r+=.02;b+=.015;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]}};
@@ -200,21 +201,30 @@ function touchUp(p,o,max){
   const Y=new Float32Array(n),Cb=new Float32Array(n),Cr=new Float32Array(n);
   for(let i=0;i<n;i++){const j=i*4,R=d[j],G=d[j+1],B=d[j+2];Y[i]=.299*R+.587*G+.114*B;Cb[i]=B-Y[i];Cr[i]=R-Y[i]}
   const rc=Math.max(2,Math.round(w/450));let cb=blurCh(blurCh(Cb,w,h,rc),w,h,rc),cr=blurCh(blurCh(Cr,w,h,rc),w,h,rc);
-  const yb=blurCh(Y,w,h,1),sg=2*7*7,ka=o.nr,ky=o.nr*.7;
+  const yb=blurCh(Y,w,h,1),sg=2*6*6,ka=o.nr,ky=o.nr*.4;
   for(let i=0;i<n;i++){const df=yb[i]-Y[i];const y=Y[i]+df*ky*Math.exp(-df*df/sg);const b=Cb[i]+(cb[i]-Cb[i])*ka,r=Cr[i]+(cr[i]-Cr[i])*ka;
    const j=i*4,R=y+r,B=y+b,G=(y-.299*R-.114*B)/.587;d[j]=R;d[j+1]=G;d[j+2]=B}
  }
  T.nr=performance.now()-t0;t0=performance.now();
- if(o.color){ // 2. exposure + white balance (gray world, partial so warm wedding light stays warm) + soft highlight roll-off
-  const H=[new Uint32Array(256),new Uint32Array(256),new Uint32Array(256)];for(let i=0;i<n;i+=3){H[0][d[i*4]]++;H[1][d[i*4+1]]++;H[2][d[i*4+2]]++}
-  const cnt=Math.ceil(n/3),pc=(hh,q)=>{let s=0;for(let v=0;v<256;v++){s+=hh[v];if(s>=q*cnt)return v}return 255};
-  const lo=H.map(hh=>pc(hh,.003)),hi=H.map(hh=>pc(hh,.997));
-  const mean=[0,0,0];let k7=0;for(let i=0;i<n;i+=7){k7++;for(let k=0;k<3;k++)mean[k]+=cl((d[i*4+k]-lo[k])/Math.max(1,hi[k]-lo[k]))}
-  for(let k=0;k<3;k++)mean[k]/=k7;
-  const m=(mean[0]+mean[1]+mean[2])/3,gain=mean.map(v=>1+.55*(m/Math.max(1e-3,v)-1));
-  gain[0]*=1.025;gain[2]*=.975; // keep a touch of natural warmth
-  const gam=Math.min(1.45,Math.max(.65,Math.log(.46)/Math.log(Math.max(.05,Math.min(.95,m)))));
-  const tab=[0,1,2].map(k=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo[k])/Math.max(1,hi[k]-lo[k]));x=Math.pow(x,gam)*gain[k];if(x>.85)x=.85+.15*Math.tanh((x-.85)/.15);a[v]=255*cl(x)}return a});
+ if(o.color){ // 2. pro-style white balance + exposure: keeps the warm ambience, keeps contrast and rich blacks
+  // white balance from near-neutral pixels only (white kurta, walls), corrected 40% and never pushed cooler than slightly warm
+  let sr=0,sg=0,sb=0,cn=0;const lh=new Uint32Array(256);
+  for(let i=0;i<n;i+=3){const j=i*4,R=d[j],G=d[j+1],B=d[j+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),Y=(.299*R+.587*G+.114*B)|0;lh[Y]++;
+   if(mx>90&&mx<250&&(mx-mn)<mx*.28){sr+=R;sg+=G;sb+=B;cn++}}
+  let gr=1,gb=1;
+  if(cn>n/300){const ar=sr/cn,ag=sg/cn,ab=sb/cn;
+   let wr=ag/ar,wb=ag/ab;            // full neutral correction
+   wr=1+(wr-1)*.4;wb=1+(wb-1)*.4;    // only 40% of it
+   const warm=(ar*wr)/(ab*wb);if(warm<1.08){const f=Math.sqrt(1.08/warm);wr*=f;wb/=f} // keep at least a gentle warmth
+   gr=Math.min(1.12,Math.max(.9,wr));gb=Math.min(1.08,Math.max(.9,wb))}
+  // exposure from luminance (same for all channels so colours don't shift): lift only if underexposed, protect highlights
+  const tot=Math.ceil(n/3),pc=q=>{let s=0;for(let v=0;v<256;v++){s+=lh[v];if(s>=q*tot)return v}return 255};
+  const lo=Math.min(pc(.002),18),hi=Math.max(pc(.998),200),mid=pc(.5)/255;
+  const lift=mid<.36?Math.min(1.5,Math.log(.42)/Math.log(Math.max(.05,mid))):1; // gamma <1 brightens
+  const gam=mid<.36?1/lift:1;
+  const tab=[gr,1,gb].map(g=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo)/(hi-lo));x=Math.pow(x,1/(1/gam));x=cl(x*g);
+   x=x+.18*(x-.5)*(1-Math.abs(2*x-1)); // gentle S-curve: deeper blacks, brighter mids
+   if(x>.9)x=.9+.1*Math.tanh((x-.9)/.1);a[v]=255*cl(x)}return a});
   for(let i=0;i<n;i++){const j=i*4;d[j]=tab[0][d[j]];d[j+1]=tab[1][d[j+1]];d[j+2]=tab[2][d[j+2]]}
  }
  T.color=performance.now()-t0;t0=performance.now();
@@ -232,7 +242,8 @@ function touchUp(p,o,max){
    cbv+=(mCb-cbv)*.35*a;crv+=(mCr-crv)*.35*a;R=Yv+1.402*(crv-128);G=Yv-.344136*(cbv-128)-.714136*(crv-128);B=Yv+1.772*(cbv-128);
    // smoothing: blend toward blur only where the difference is small (keeps pores, eyes, lips, hair edges)
    const A=a*.7,v=[R,G,B];for(let k=0;k<3;k++){const df=bl[k][i]-v[k];v[k]+=df*A*Math.exp(-df*df/sig)}
-   d[j]=v[0];d[j+1]=v[1];d[j+2]=v[2]}
+   const lift=1+.12*a; // gently brighten the face, like a pro's radial/face mask
+   d[j]=v[0]*lift;d[j+1]=v[1]*lift;d[j+2]=v[2]*lift}
  }
  T.skin=performance.now()-t0;t0=performance.now();
  const L=lutFor(o.grade);
@@ -262,7 +273,9 @@ function touchUp(p,o,max){
 /* ---------- face AI ---------- */
 const dist=(a,b)=>{let s=0;for(let i=0;i<a.length;i++){const q=a[i]-b[i];s+=q*q}return Math.sqrt(s)};
 const TH=.5;
-async function detect(p){const c=toCanvas(p.img,900);p.fw=c.width;p.fc=c;
+let detLock=Promise.resolve();
+function detect(p){const run=detLock.then(()=>Promise.race([detect0(p),new Promise(r=>setTimeout(()=>{p.faces=p.faces||[];p.faceTimeout=true;r()},25000))]));detLock=run.catch(()=>{});return run} // one face scan at a time
+async function detect0(p){const c=toCanvas(p.img,900);p.fw=c.width;p.fc=c;
  if(!ai){p.faces=[];return}
  const r=await faceapi.detectAllFaces(c,new faceapi.SsdMobilenetv1Options({minConfidence:.45})).withFaceLandmarks().withFaceDescriptors();
  p.faces=r.map(x=>({box:x.detection.box,desc:x.descriptor}))}
@@ -298,7 +311,7 @@ async function decodeItem(p){
   return img}
  const raw=await load(p.srcUrl,!!p.credit).catch(()=>{throw new Error('Could not download this demo photo. Check the internet connection.')});
  const cam=cameraFile(raw,p.look);return cam?await load(cam):raw}
-function setP(p,s,fail){p.status=s;p.fail=!!fail;drawStrip()}
+function setP(p,s,fail){p.status=s;p.fail=!!fail;drawStrip();if(p.user)updUp()}
 async function arrive(p){
  try{
   setP(p,'Reading file…');const img=await decodeItem(p);
@@ -311,14 +324,14 @@ async function arrive(p){
   if(!sel||p.user&&!sel.user){sel=p;renderStudio()}
   return true
  }catch(err){setP(p,'Failed: '+(err&&err.message||err),true);return false}}
-let running=false;
-async function run(){if(running)return;running=true;let fails=0;while(queue.length){const p=queue.shift();if(!photos.includes(p))continue;if(!await arrive(p))fails++;updUp();if(!p.user)await new Promise(r=>shootTimer=setTimeout(r,700))}running=false;drawStrip();updUp()}
+let running=false,wake=null;
+async function run(){if(running)return;running=true;let fails=0;while(queue.length){const p=queue.shift();if(!photos.includes(p))continue;if(!await arrive(p))fails++;updUp();if(!p.user)await new Promise(r=>{wake=r;shootTimer=setTimeout(r,700)})}running=false;drawStrip();updUp()}
 function newPhoto(o){const p=Object.assign({id:'x'+(++seq),status:'Waiting…',faces:[],fw:1},o);photos.push(p);queue.push(p);return p}
 function shoot(){ // demo shoot: replaces demo photos only, keeps your uploads
  for(let i=photos.length-1;i>=0;i--)if(!photos[i].user)photos.splice(i,1);queue=queue.filter(p=>p.user);if(sel&&!photos.includes(sel))sel=null;
  const set=$('set').value;for(const x of SETS[set])newPhoto({t:x.t,srcUrl:x.src,look:x.look,credit:x.credit});$('credits').hidden=set!=='wed';drawStrip();drawClient();run()}
 function reset(){queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();updUp();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999);$('times').textContent='Tap a photo from the camera feed to open it here.'}
-$('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);reset()};
+$('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);if(wake)wake();reset()};
 const RAWX=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|rwl|3fr|iiq|erf|kdc|mrw|x3f)$/i;
 function tiffOrientation(b){ // orientation tag from IFD0 of TIFF-based RAWs (CR2, NEF, ARW, DNG, ORF, PEF…)
  const le=b[0]===0x49&&b[1]===0x49,be=b[0]===0x4D&&b[1]===0x4D;if(!le&&!be)return 1;
@@ -333,9 +346,9 @@ async function rawPreview(f){ // free RAW support: every camera stores a full-si
  const img=await load(URL.createObjectURL(f.slice(best,f.size,'image/jpeg')));const o=tiffOrientation(buf);if(o===1)return img;
  const sw=img.naturalWidth,sh=img.naturalHeight,c=document.createElement('canvas'),rot=o===6||o===8;c.width=rot?sh:sw;c.height=rot?sw:sh;const x=c.getContext('2d');
  x.translate(c.width/2,c.height/2);x.rotate(o===3?Math.PI:o===6?Math.PI/2:-Math.PI/2);x.drawImage(img,-sw/2,-sh/2);return await load(c.toDataURL('image/jpeg',.92))}
-function updUp(){const mine=photos.filter(p=>p.user);if(!mine.length){$('upStat').textContent='';return}
+function updUp(){const mine=photos.filter(p=>p.user);if(!mine.length){$('upStat').textContent='';$('upBar').style.width='0';return}
  const done=mine.filter(p=>p.edited).length,bad=mine.filter(p=>p.fail).length,wait=mine.length-done-bad;
- $('upStat').textContent='Your photos: '+done+' ready'+(wait?' · '+wait+' processing':'')+(bad?' · '+bad+' failed (reason shown on the photo)':'')}
+ const cur=mine.find(p=>!p.edited&&!p.fail&&p.status!=='Waiting…');$('upStat').textContent='Your photos: '+done+' of '+mine.length+' ready'+(bad?' · '+bad+' failed (reason shown on the photo)':'')+(cur?' · Now: '+cur.t+' → '+cur.status:'');$('upBar').style.width=(100*(done+bad)/mine.length)+'%'}
 function addFiles(files){if(!files.length)return;for(const f of files)newPhoto({t:f.name,file:f,user:true});
  queue.sort((a,b)=>(b.user?1:0)-(a.user?1:0)); // your photos go before remaining demo photos
  drawStrip();updUp();run()}
@@ -381,7 +394,7 @@ $('creditList').innerHTML=SETS.wed.map(x=>'<div><a href="'+x.credit+'" target="_
 (async()=>{try{if(!window.faceapi)throw new Error('lib');await faceapi.nets.ssdMobilenetv1.loadFromUri(MP);await faceapi.nets.faceLandmark68Net.loadFromUri(MP);await faceapi.nets.faceRecognitionNet.loadFromUri(MP);ai=true;setStat('Face AI ready. Shooting has started.',true)}
  catch(err){setStat('Face AI could not load here, so face features are off. Touch-up still works.',false)}
  $('shoot').disabled=false;$('reset').disabled=false;
- if(ai)for(const p of photos)if(p.img&&!p.det){await detect(p);p.det=true;if(!couple.length&&p.faces.length)couple=[biggest(p).desc];if(p.edited&&p.faces.length){p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}}
+ if(ai)for(const p of photos)if(p.edited&&!p.det){await detect(p);p.det=true;if(!couple.length&&p.faces.length)couple=[biggest(p).desc];if(p.edited&&p.faces.length){p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}}
  renderStudio();
  tagAll();drawStrip();drawClient();if(!photos.some(p=>p.user))shoot()})();
 }
