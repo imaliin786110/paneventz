@@ -90,7 +90,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <h2>1. Camera feed: photos arrive as you shoot</h2>
 <p>In the real build, the camera sends each photo over Wi-Fi (its built-in FTP). Here we simulate a shoot: each photo lands, faces are detected, the auto touch-up runs, and it goes live in the client link.</p>
 <div class="status" id="stat"><span class="dot"></span><span>Loading free face AI models (about 12 MB, first time only)…</span></div>
-<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="set" aria-label="Demo photo set"><option value="wed">Demo wedding photos (12, free from Unsplash)</option><option value="site">Your website photos (7)</option></select><button class="pri" id="shoot" disabled>Start shoot</button><label class="btn" style="display:inline-flex;align-items:center">Upload your own photos<input type="file" id="upload" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><button id="reset" disabled>Clear</button></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="set" aria-label="Demo photo set"><option value="shoot">Your shoot: 23 photos (DSC_2817 to DSC_2841)</option><option value="wed">Demo wedding photos (12, free from Unsplash)</option><option value="site">Your website photos (7)</option></select><button class="pri" id="shoot" disabled>Start shoot</button><label class="btn" style="display:inline-flex;align-items:center">Upload your own photos<input type="file" id="upload" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><button id="reset" disabled>Clear</button></div>
 <p class="small">Demo photos are made to look like straight-from-camera files: some dark with green low-light noise, some orange under tungsten bulbs, some blue in shade. Your own uploads are used as they are. RAW files use the full-size preview the camera saves inside them. Nothing leaves your computer.</p>
 <details id="credits" class="small"><summary>Photo credits (Unsplash licence, free to use)</summary><div id="creditList"></div></details>
 <div class="strip" id="strip"></div>
@@ -106,7 +106,9 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 </div>
 <div class="ctl">
 <label for="oNr">Noise cleanup (auto-adjusts to how noisy the photo is): <span id="vNr">45</span></label><input type="range" id="oNr" min="0" max="100" value="45">
-<label><input type="checkbox" id="oColor" checked> White balance + exposure (auto, keeps warm ambience)</label>
+<label><input type="checkbox" id="oColor" checked> White balance + exposure (auto)</label>
+<label><input type="checkbox" id="oUni" checked> Uniform event look (same white + same face brightness in every photo)</label>
+<label for="oFace">Face brightness target: <span id="vFace">56</span></label><input type="range" id="oFace" min="40" max="70" value="56">
 <label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">45</span></label><input type="range" id="oSkin" min="0" max="100" value="45">
 <label for="oGrade">Colour grade (Paneventz look)</label>
 <div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="none">No grade</option></select>
@@ -164,7 +166,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const photos=[];let ai=false,sel=null,shootTimer=null,customLut=null,unlocked=false,tab='couple',seen=new Set(),findRes=null;
-const opts=()=>({depth:+$('oDepth').value/100,match:$('oMatch').checked,nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
+const opts=()=>({uniform:$('oUni').checked,faceY:+$('oFace').value/100,depth:+$('oDepth').value/100,match:$('oMatch').checked,nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
 let eventOpts=opts();
 const load=(src,cors)=>new Promise((r,j)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=j;i.src=src});
 function setStat(t,ok){$('stat').innerHTML='<span class="dot'+(ok?' ok':'')+'"></span><span></span>';$('stat').lastChild.textContent=t}
@@ -229,22 +231,29 @@ function touchUp(p,o,max){
   const inSub=faces.length?(x,y)=>faces.some(f=>x>f.x-f.w*1.6&&x<f.x+f.w*2.6&&y>f.y&&y<f.y+f.h*6):()=>true;
   for(let pass=0;pass<2&&cn<n/400;pass++){sr=sg=sb=cn=0;
    for(let i=0;i<n;i+=3){const j=i*4,R=d[j],G=d[j+1],B=d[j+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B);if(pass===0)lh[(.299*R+.587*G+.114*B)|0]++;
-    if(mx>110&&mx<252&&(mx-mn)<mx*.22&&(pass===1||inSub(i%w,(i/w)|0))){sr+=R;sg+=G;sb+=B;cn++}}}
+    if(mx>110&&mx<252&&(mx-mn)<mx*(pass===0?.14:.2)&&(pass===1||inSub(i%w,(i/w)|0))){sr+=R;sg+=G;sb+=B;cn++}}}
   let gr=1,gg=1,gb=1;
   if(cn>n/400){const ar=sr/cn,ag=sg/cn,ab=sb/cn,temp=ar/ab,tint=ag/Math.sqrt(ar*ab);
-   scene=temp>1.25?'warm tungsten / fairy lights':temp>1.06?'warm indoor':temp<.94?'cool shade / blue light':'daylight';
-   const keep=temp>1.25?1.14:temp>1.06?1.08:1.06; // how warm the result should stay (r/b ratio of neutrals)
-   const k=Math.sqrt(keep/temp);let tr=k,tb=1/k;           // temperature: move to the target warmth
-   if(temp>1.25){tr=1+(tr-1)*.55;tb=1+(tb-1)*.55}           // tungsten: only half way, ambience is part of the story
-   gg=1+(.985/tint-1)*.85;                                      // tint: remove 85% of green or magenta
-   gr=Math.min(1.15,Math.max(.85,tr));gb=Math.min(1.2,Math.max(.85,tb));gg=Math.min(1.1,Math.max(.9,gg))}
-  // exposure + contrast from luminance only (no colour shift); lift only when dark; S-curve for rich blacks; whites roll off softly
-  const tot=Math.ceil(n/3),pc=q=>{let s=0;for(let v=0;v<256;v++){s+=lh[v];if(s>=q*tot)return v}return 255};
-  const lo=Math.min(pc(.002),16),hi=Math.max(pc(.998),205),mid=pc(.5)/255;
-  const gam=mid<.36?Math.max(.67,Math.log(.42)/Math.log(Math.max(.05,mid))):1;
-  const tab=[gr,gg,gb].map(g=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo)/(hi-lo));x=Math.pow(x,gam);x=cl(x*g);
-   x=x+.16*(x-.5)*(1-Math.abs(2*x-1));if(x>.9)x=.9+.1*Math.tanh((x-.9)/.1);a[v]=255*cl(x)}return a});
-  for(let i=0;i<n;i++){const j=i*4;d[j]=tab[0][d[j]];d[j+1]=tab[1][d[j+1]];d[j+2]=tab[2][d[j+2]]}
+   scene=temp>1.25?'warm tungsten / fairy lights':temp>1.06?'warm indoor':temp<.94?'cool / blue light':'daylight';
+   // UNIFORM LOOK: every photo's white outfit is brought to the same warm-white (r/b 1.07, neutral tint),
+   // so the whole event has one colour temperature. The background keeps its own warmth relative to that.
+   const target=o.uniform?1.04:(temp>1.25?1.14:temp>1.06?1.08:1.06);
+   let k=Math.sqrt(target/temp);if(!o.uniform&&temp>1.25)k=1+(k-1)*.55;
+   gr=Math.min(1.25,Math.max(.8,k));gb=Math.min(1.3,Math.max(.8,1/k));gg=Math.min(1.12,Math.max(.88,1+(.985/tint-1)*.9))}
+  for(let i=0;i<n;i++){const j=i*4;d[j]=Math.min(255,d[j]*gr);d[j+1]=Math.min(255,d[j+1]*gg);d[j+2]=Math.min(255,d[j+2]*gb)}
+  // EXPOSURE ANCHOR: pros judge exposure on the face. Every photo's face is brought to the same brightness
+  // (no face: the middle grey of the scene), in linear light, with a soft highlight shoulder so white outfits
+  // and fairy lights don't clip (over-exposed photos come down, dark ones come up).
+  const st=faces.length?skinStats(d,w,h,faces):null;
+  let cur,tgt;if(st){cur=st.y/255;tgt=o.faceY}else{const lh2=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh2[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s2=0,tot=Math.ceil(n/5),v=0;for(;v<256;v++){s2+=lh2[v];if(s2>=tot*.5)break}cur=v/255;tgt=.44}
+  const kExp=Math.min(3.2,Math.max(.45,Math.pow(Math.max(.02,tgt)/Math.max(.02,cur),2.2)));T.ev=Math.log2(kExp);
+  let lo=255,cnt=0;{const lh3=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh3[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s3=0,tot=Math.ceil(n/5);for(let v2=0;v2<256;v2++){s3+=lh3[v2];if(s3>=tot*.003){lo=v2;break}}}
+  lo=Math.min(lo,20);
+  const tab=new Uint8ClampedArray(256);
+  for(let v=0;v<256;v++){let x=cl((v-lo)/(255-lo));let L=Math.pow(x,2.2)*kExp;           // linear light * exposure
+   if(L>.5)L=.5+.46*Math.tanh((L-.5)/.46);                                           // highlight shoulder (recovery)
+   x=Math.pow(cl(L),1/2.2);x=x+.14*(x-.5)*(1-Math.abs(2*x-1));tab[v]=255*cl(x)}         // gentle S-curve for depth
+  for(let i=0;i<n;i++){const j=i*4;d[j]=tab[d[j]|0];d[j+1]=tab[d[j+1]|0];d[j+2]=tab[d[j+2]|0]}
  }
  T.scene=scene;T.color=performance.now()-t0;t0=performance.now();
  // 3. SKIN (faces + neck only): Lightroom "orange" fix (hue a bit toward yellow, saturation -12%, luminance +), even out blotches, gentle smoothing that keeps pores
@@ -270,7 +279,10 @@ function touchUp(p,o,max){
  // 4. COLOUR GRADE (LUT), lighter on skin so faces stay natural
  const L=lutFor(o.grade);
  if(L&&o.gs>0){const out=[0,0,0];for(let i=0;i<n;i++){const j=i*4,r=d[j]/255,g=d[j+1]/255,b=d[j+2]/255;applyLut(L,r,g,b,out);
-  const k=o.gs*(skinMask?1-.45*skinMask[i]:1);d[j]=255*(r+(out[0]-r)*k);d[j+1]=255*(g+(out[1]-g)*k);d[j+2]=255*(b+(out[2]-b)*k)}}
+  const sk=skinMask?skinMask[i]:0,k=o.gs*(1-.45*sk);let R=255*(r+(out[0]-r)*k),G=255*(g+(out[1]-g)*k),B=255*(b+(out[2]-b)*k);
+  // HSL-style yellow/orange tame on the background (fairy lights, gold decor), like a pro pulling yellow saturation down
+  if(o.uniform&&sk<.5&&R>=G&&G>B){const mx=R,mn=B,sat=(mx-mn)/Math.max(1,mx);if(sat>.35){const f=1-.18*Math.min(1,(sat-.35)/.4)*(1-sk*2),Y=.299*R+.587*G+.114*B;R=Y+(R-Y)*f;G=Y+(G-Y)*f;B=Y+(B-Y)*f}}
+  d[j]=R;d[j+1]=G;d[j+2]=B}}
  T.grade=performance.now()-t0;t0=performance.now();
  // 5. DEPTH: local contrast (clarity) on clothes/jewellery/decor but not on skin; light on the faces (dodge); subject separation + vignette (burn the edges)
  if(o.depth>0){
@@ -327,6 +339,7 @@ const U=id=>'https://images.unsplash.com/photo-'+id+'?w=1400&q=88&fm=jpg&fit=max
 // look: how the "camera file" is simulated. normal = slightly flat/dark, low = low light + heavy green noise, tung = orange tungsten cast, shade = cold blue shade
 const SETS={
  wed:[['1610173827043-9db50e0d8ef9','Bride portrait','normal'],['1587271636175-90d58cdad458','Pheras under the mandap','tung'],['1722952934708-749c22eb2e58','Couple portrait','shade'],['1621801306185-8c0ccf9c8eb8','Mehndi hands, low light','low'],['1681717166573-f71589207785','Haldi splash','normal'],['1681717165154-00750796278c','Haldi with family','shade'],['1599462616558-2b75fd26a283','Couple moment','low'],['1587271407850-8d438ca9fdf2','Ritual in the hall','tung'],['1630526720753-aa4e71acf67d','Couple by the river','shade'],['1665960213508-48f07086d49c','Couple, traditional wear','normal'],['1634693343333-9b6013c30d57','Haldi, women of the family','tung'],['1758314243773-c8fb632493e6','Bride at haldi','low']].map(([id,t,look])=>({src:U(id),t,look,credit:'https://unsplash.com/photos/'+id})),
+ shoot:['DSC_2817','DSC_2818','DSC_2819','DSC_2820','DSC_2821','DSC_2823','DSC_2824','DSC_2825','DSC_2826','DSC_2827','DSC_2828','DSC_2829','DSC_2830','DSC_2831','DSC_2832','DSC_2833','DSC_2834','DSC_2835','DSC_2836','DSC_2837','DSC_2838','DSC_2839','DSC_2841'].map(n=>({src:'shoot/'+n+'.jpg',t:n,look:'none'})),
  site:[['p1','Bride portrait'],['p2','Groom portrait'],['p3','Couple, candid'],['p4','Couple, close'],['p5','Couple, venue'],['p6','Couple, reception'],['p7','Varmala crowd']].map(([id,t])=>({src:'img/'+id+'.jpg',t,look:'none'}))};
 let queue=[],seq=0,couple=[];
 const LOOK={normal:{ex:.8,flat:.84,sat:.85,r:.94,b:1.06,nz:.014},low:{ex:.5,flat:.8,sat:.8,r:.95,b:1.02,nz:.045,green:1},tung:{ex:.8,flat:.85,sat:.9,r:1.12,b:.8,nz:.018},shade:{ex:.78,flat:.84,sat:.82,r:.88,b:1.14,nz:.016}};
@@ -400,9 +413,9 @@ $('markCouple').onclick=()=>{if(!sel||!sel.faces.length){$('times').textContent=
 let rq=0;
 function renderStudio(){if(!sel||!sel.img)return;const id=++rq;requestAnimationFrame(()=>{if(id!==rq)return;const o=opts();
  const b=toCanvas(sel.img,1400),{c,T}=touchUp(sel,o,1400);for(const[cv,src]of[[$('cB'),b],[$('cA'),c]]){cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0)}
- $('times').textContent=sel.t+' · scene: '+T.scene+' · '+sel.faces.length+' face(s)'+(T.match?' · '+T.match:'')+(refSkin?' (reference: '+refSkin.t+')':'')+' · noise level '+(T.noiseLevel||0).toFixed(1)+' · total '+Math.round(T.nr+T.color+T.skin+T.grade+T.depth+T.matchMs+T.sharp)+' ms in your browser'})}
-for(const[k,v]of[['oDepth','vDepth'],['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
-for(const k of['oColor','oGrade','oBox','oMatch'])$(k).addEventListener('change',renderStudio);
+ $('times').textContent=sel.t+' · light: '+T.scene+' · exposure '+((T.ev||0)>=0?'+':'')+(T.ev||0).toFixed(1)+' EV'+' · '+sel.faces.length+' face(s)'+(T.match?' · '+T.match:'')+(refSkin?' (reference: '+refSkin.t+')':'')+' · noise level '+(T.noiseLevel||0).toFixed(1)+' · total '+Math.round(T.nr+T.color+T.skin+T.grade+T.depth+T.matchMs+T.sharp)+' ms in your browser'})}
+for(const[k,v]of[['oFace','vFace'],['oDepth','vDepth'],['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
+for(const k of['oColor','oGrade','oBox','oMatch','oUni'])$(k).addEventListener('change',renderStudio);
 $('slide').addEventListener('input',e=>{const v=e.target.value;$('cA').style.clipPath='inset(0 0 0 '+v+'%)';$('bar').style.left=v+'%'});
 $('oCube').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{customLut=parseCube(await f.text());let o=$('oGrade').querySelector('[value=cube]');if(!o){o=document.createElement('option');o.value='cube';$('oGrade').append(o)}o.textContent='Your LUT: '+f.name;$('oGrade').value='cube';$('cubeNote').textContent='Loaded '+f.name+' ('+customLut.N+'×'+customLut.N+'×'+customLut.N+').';renderStudio()}catch(err){$('cubeNote').textContent='That file is not a 3D .cube LUT. Try exporting a 3D LUT from Lightroom or Photoshop.'}});
 $('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
