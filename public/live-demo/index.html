@@ -33,7 +33,7 @@ input[type=range]{width:100%;accent-color:var(--wine);height:28px}
 .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:16px}
 .frame{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);cursor:pointer;text-align:left;padding:0;min-height:0;font-weight:400}
 .frame img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;background:var(--bg2)}
-.frame .meta{padding:8px 10px;font-size:13px}.frame .st{font-weight:700;color:var(--gold)}.frame .st.ok{color:var(--ok)}
+.frame .meta{padding:8px 10px;font-size:13px}.frame .st{font-weight:700;color:var(--gold)}.frame .st.ok{color:var(--ok)}.frame .st.bad{color:#c0392b}.frame .ph{aspect-ratio:3/2;display:grid;place-items:center;background:var(--bg2);font-size:28px;color:var(--mute)}
 .frame.sel{outline:3px solid var(--wine)}
 .empty{border:1px dashed var(--line);border-radius:12px;aspect-ratio:3/2;display:grid;place-items:center;color:var(--mute);font-size:13px}
 .studio{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:16px}
@@ -81,6 +81,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <p>A working demo of the new live gallery, built only with free tools. Everything on this page runs in your browser: free face AI (face-api.js, the same library your site already uses) and our own touch-up code. No paid API, no token limits.</p>
 <p class="small">Demo photos are your website images, made darker, cooler and flatter so they look like straight-from-camera files.</p>
 <div class="upl"><label class="btn pri big">Upload photos (JPEG or RAW)<input type="file" id="uploadTop" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><span class="small">Select one or many. CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2 and JPEG all work. Photos stay on your computer.</span></div>
+<div class="status" style="margin:4px 0" aria-live="polite"><span id="upStat"></span></div>
 <nav class="nav"><a href="#camera">1. Camera feed</a><a href="#studio">2. Auto touch-up</a><a href="#pairs">All photos before/after</a><a href="#client">3. Client link preview</a><a href="#stack">4. Free tools used</a></nav>
 </div></header>
 
@@ -284,38 +285,66 @@ function cameraFile(img,look){ // turn a finished photo into a believable straig
 function drawPairs(){$('pairGrid').innerHTML=photos.filter(p=>p.edited).map(p=>'<div class="pair"><img alt="'+esc(p.t)+' before" src="'+p.src+'"><img alt="'+esc(p.t)+' after" src="'+p.edited+'"><span style="left:8px">Before</span><span style="right:8px">After</span></div>').join('')||'<p class="small">Photos appear here as they arrive from the camera.</p>'}
 function tagAll(){for(const p of photos)p.couple=!!(couple.length&&p.faces.some(f=>couple.some(c=>dist(f.desc,c)<TH)))}
 function drawStrip(){drawPairs();const s=$('strip');let h=photos.map(p=>{const tags=p.couple?' · Couple':'';
- return'<button class="frame'+(sel===p?' sel':'')+'" data-id="'+p.id+'"><img alt="'+esc(p.t)+'" src="'+(p.edited||p.src)+'"><div class="meta"><div>'+esc(p.t)+'</div><div class="st'+(p.status==='Live in client link'?' ok':'')+'">'+p.status+(p.ms?' · '+(p.ms/1000).toFixed(1)+' s':'')+'</div><div class="small">'+p.faces.length+' face'+(p.faces.length===1?'':'s')+tags+'</div></div></button>'}).join('');
- for(let i=0;i<Math.min(queue.length,4);i++)h+='<div class="empty">Next shot: '+esc(queue[i].t)+'</div>';
+ return'<button class="frame'+(sel===p?' sel':'')+'" data-id="'+p.id+'">'+(p.edited||p.src?'<img alt="'+esc(p.t)+'" src="'+(p.edited||p.src)+'">':'<div class="ph">'+(p.fail?'✕':'…')+'</div>')+'<div class="meta"><div>'+esc(p.t)+'</div><div class="st'+(p.status==='Live in client link'?' ok':p.fail?' bad':'')+'">'+esc(p.status)+(p.ms?' · '+(p.ms/1000).toFixed(1)+' s':'')+'</div><div class="small">'+p.faces.length+' face'+(p.faces.length===1?'':'s')+tags+'</div></div></button>'}).join('');
  s.innerHTML=h||'<div class="empty">No photos yet</div>'}
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.frame');if(!b)return;sel=photos.find(p=>p.id===b.dataset.id);drawStrip();renderStudio();$('studio').scrollIntoView({behavior:'smooth'})});
-async function arrive(item){const p={id:'x'+(++seq),t:item.t,status:'Received from camera',faces:[],credit:item.credit};
- try{const raw=await load(item.src,!!item.credit);const cam=cameraFile(raw,item.look);p.src=cam||item.src;p.img=cam?await load(cam):raw}catch(err){return false}
- photos.push(p);drawStrip();const t0=performance.now();p.status='Finding faces…';drawStrip();await detect(p);
- if(!couple.length&&p.faces.length)couple=[biggest(p).desc];tagAll();
- p.status='Touching up…';drawStrip();await new Promise(r=>setTimeout(r,30));
- p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88);p.ms=Math.round(performance.now()-t0);
- p.status='Live in client link';drawStrip();drawClient();if(!sel){sel=p;renderStudio()}return true}
+// ---- one photo through the pipeline: read -> faces -> touch-up -> live. Every step shows its status; failures show the reason.
+async function decodeItem(p){
+ if(p.file){const f=p.file,mb=(f.size/1048576).toFixed(1);
+  if(RAWX.test(f.name)){setP(p,'Reading RAW ('+mb+' MB)…');const r=await rawPreview(f);return r}
+  if(/\.(heic|heif)$/i.test(f.name)||/heic|heif/i.test(f.type))throw new Error('HEIC (iPhone) files can’t be opened by the browser. Export as JPEG first.');
+  setP(p,'Reading JPEG ('+mb+' MB)…');
+  let img;try{img=await load(URL.createObjectURL(f))}catch(e){throw new Error('This file could not be opened as an image ('+(f.type||'unknown type')+').')}
+  return img}
+ const raw=await load(p.srcUrl,!!p.credit).catch(()=>{throw new Error('Could not download this demo photo. Check the internet connection.')});
+ const cam=cameraFile(raw,p.look);return cam?await load(cam):raw}
+function setP(p,s,fail){p.status=s;p.fail=!!fail;drawStrip()}
+async function arrive(p){
+ try{
+  setP(p,'Reading file…');const img=await decodeItem(p);
+  const disp=toCanvas(img,1600);p.img=await load(disp.toDataURL('image/jpeg',.92));p.src=toCanvas(img,700).toDataURL('image/jpeg',.85);
+  const t0=performance.now();setP(p,ai?'Finding faces…':'Face AI still loading, touching up…');await detect(p);p.det=ai;
+  if(!couple.length&&p.faces.length)couple=[biggest(p).desc];tagAll();
+  setP(p,'Touching up…');await new Promise(r=>setTimeout(r,30));
+  p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88);p.ms=Math.round(performance.now()-t0);
+  setP(p,'Live in client link');drawClient();
+  if(!sel||p.user&&!sel.user){sel=p;renderStudio()}
+  return true
+ }catch(err){setP(p,'Failed: '+(err&&err.message||err),true);return false}}
 let running=false;
-async function run(){if(running)return;running=true;let fails=0;while(queue.length){const it=queue.shift();drawStrip();if(!await arrive(it))fails++;await new Promise(r=>shootTimer=setTimeout(r,700))}running=false;drawStrip();
- if(fails)setStat(fails+' photo(s) could not be loaded (check internet). The rest worked.',false)}
-function shoot(){reset();const set=$('set').value;queue=SETS[set].slice();$('credits').hidden=set!=='wed';run()}
-function reset(){queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999)}
+async function run(){if(running)return;running=true;let fails=0;while(queue.length){const p=queue.shift();if(!photos.includes(p))continue;if(!await arrive(p))fails++;updUp();if(!p.user)await new Promise(r=>shootTimer=setTimeout(r,700))}running=false;drawStrip();updUp()}
+function newPhoto(o){const p=Object.assign({id:'x'+(++seq),status:'Waiting…',faces:[],fw:1},o);photos.push(p);queue.push(p);return p}
+function shoot(){ // demo shoot: replaces demo photos only, keeps your uploads
+ for(let i=photos.length-1;i>=0;i--)if(!photos[i].user)photos.splice(i,1);queue=queue.filter(p=>p.user);if(sel&&!photos.includes(sel))sel=null;
+ const set=$('set').value;for(const x of SETS[set])newPhoto({t:x.t,srcUrl:x.src,look:x.look,credit:x.credit});$('credits').hidden=set!=='wed';drawStrip();drawClient();run()}
+function reset(){queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();updUp();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999);$('times').textContent='Tap a photo from the camera feed to open it here.'}
 $('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);reset()};
 const RAWX=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|rwl|3fr|iiq|erf|kdc|mrw|x3f)$/i;
-async function rawPreview(f){const buf=new Uint8Array(await f.arrayBuffer());let best=null,bestPx=0,tries=0;
+function tiffOrientation(b){ // orientation tag from IFD0 of TIFF-based RAWs (CR2, NEF, ARW, DNG, ORF, PEF…)
+ const le=b[0]===0x49&&b[1]===0x49,be=b[0]===0x4D&&b[1]===0x4D;if(!le&&!be)return 1;
+ const u16=o=>le?b[o]|b[o+1]<<8:b[o]<<8|b[o+1],u32=o=>le?(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0:(b[o]<<24|b[o+1]<<16|b[o+2]<<8|b[o+3])>>>0;
+ try{const ifd=u32(4),n=u16(ifd);for(let k=0;k<n&&k<300;k++){const e=ifd+2+k*12;if(u16(e)===0x0112){const v=u16(e+8);return[1,3,6,8].includes(v)?v:1}}}catch(e){}return 1}
+async function rawPreview(f){ // free RAW support: every camera stores a full-size JPEG preview inside the RAW; use the largest one
+ const buf=new Uint8Array(await f.arrayBuffer());let best=null,bestPx=0,tries=0;
  for(let i=0;i<buf.length-3&&tries<40;i++){if(buf[i]===0xFF&&buf[i+1]===0xD8&&buf[i+2]===0xFF){tries++;
-  try{const bm=await createImageBitmap(new Blob([buf.subarray(i)],{type:'image/jpeg'}));const px=bm.width*bm.height;if(px>bestPx){bestPx=px;best={i,w:bm.width,h:bm.height}}bm.close()}catch(e){}
+  try{const bm=await createImageBitmap(f.slice(i,f.size,'image/jpeg'));const px=bm.width*bm.height;if(px>bestPx){bestPx=px;best=i}bm.close()}catch(e){}
   if(bestPx>8e6)break}}
- if(!best)throw new Error('no preview');return URL.createObjectURL(new Blob([buf.subarray(best.i)],{type:'image/jpeg'}))}
-async function addFiles(files){const list=[...files];if(!list.length)return;setStat('Reading '+list.length+' photo(s)…',true);let bad=0;
- for(const f of list){try{const isRaw=RAWX.test(f.name);const src=isRaw?await rawPreview(f):URL.createObjectURL(f);queue.push({src,t:f.name+(isRaw?' (RAW)':''),look:'none'});drawStrip();run()}catch(e){bad++}}
- setStat(bad?bad+' file(s) could not be read. RAW files need a built-in preview, which almost every camera saves.':'Your photos are being touched up below.',!bad)}
-for(const id of['upload','uploadTop'])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';$('camera').scrollIntoView({behavior:'smooth'});addFiles(fs)});
+ if(best===null)throw new Error('No preview image found inside this RAW file. Export it as JPEG from your camera software and upload that.');
+ const img=await load(URL.createObjectURL(f.slice(best,f.size,'image/jpeg')));const o=tiffOrientation(buf);if(o===1)return img;
+ const sw=img.naturalWidth,sh=img.naturalHeight,c=document.createElement('canvas'),rot=o===6||o===8;c.width=rot?sh:sw;c.height=rot?sw:sh;const x=c.getContext('2d');
+ x.translate(c.width/2,c.height/2);x.rotate(o===3?Math.PI:o===6?Math.PI/2:-Math.PI/2);x.drawImage(img,-sw/2,-sh/2);return await load(c.toDataURL('image/jpeg',.92))}
+function updUp(){const mine=photos.filter(p=>p.user);if(!mine.length){$('upStat').textContent='';return}
+ const done=mine.filter(p=>p.edited).length,bad=mine.filter(p=>p.fail).length,wait=mine.length-done-bad;
+ $('upStat').textContent='Your photos: '+done+' ready'+(wait?' · '+wait+' processing':'')+(bad?' · '+bad+' failed (reason shown on the photo)':'')}
+function addFiles(files){if(!files.length)return;for(const f of files)newPhoto({t:f.name,file:f,user:true});
+ queue.sort((a,b)=>(b.user?1:0)-(a.user?1:0)); // your photos go before remaining demo photos
+ drawStrip();updUp();run()}
+for(const id of['upload','uploadTop'])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs);$('camera').scrollIntoView({behavior:'smooth'})});
 $('markCouple').onclick=()=>{if(!sel||!sel.faces.length){$('times').textContent='No faces found in this photo, so it cannot be used to mark the couple.';return}couple=sel.faces.map(f=>f.desc);tagAll();drawStrip();drawClient();$('markCouple').textContent='Marked ✓ ('+sel.faces.length+' face'+(sel.faces.length>1?'s':'')+')';setTimeout(()=>$('markCouple').textContent='Mark faces in this photo as the couple',2500)};
 
 /* ---------- studio ---------- */
 let rq=0;
-function renderStudio(){if(!sel)return;const id=++rq;requestAnimationFrame(()=>{if(id!==rq)return;const o=opts();
+function renderStudio(){if(!sel||!sel.img)return;const id=++rq;requestAnimationFrame(()=>{if(id!==rq)return;const o=opts();
  const b=toCanvas(sel.img,1400),{c,T}=touchUp(sel,o,1400);for(const[cv,src]of[[$('cB'),b],[$('cA'),c]]){cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0)}
  $('times').textContent=sel.t+' · '+sel.faces.length+' face(s) found · noise '+Math.round(T.nr)+' ms · colour '+Math.round(T.color)+' ms · skin '+Math.round(T.skin)+' ms · grade '+Math.round(T.grade)+' ms · background '+Math.round(T.bg)+' ms · sharpen '+Math.round(T.sharp)+' ms (in your browser, no server)'})}
 for(const[k,v]of[['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
@@ -351,7 +380,10 @@ drawStrip();drawClient();
 $('creditList').innerHTML=SETS.wed.map(x=>'<div><a href="'+x.credit+'" target="_blank" rel="noopener">'+esc(x.t)+'</a></div>').join('');
 (async()=>{try{if(!window.faceapi)throw new Error('lib');await faceapi.nets.ssdMobilenetv1.loadFromUri(MP);await faceapi.nets.faceLandmark68Net.loadFromUri(MP);await faceapi.nets.faceRecognitionNet.loadFromUri(MP);ai=true;setStat('Face AI ready. Shooting has started.',true)}
  catch(err){setStat('Face AI could not load here, so face features are off. Touch-up still works.',false)}
- $('shoot').disabled=false;$('reset').disabled=false;shoot()})();
+ $('shoot').disabled=false;$('reset').disabled=false;
+ if(ai)for(const p of photos)if(p.img&&!p.det){await detect(p);p.det=true;if(!couple.length&&p.faces.length)couple=[biggest(p).desc];if(p.edited&&p.faces.length){p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}}
+ renderStudio();
+ tagAll();drawStrip();drawClient();if(!photos.some(p=>p.user))shoot()})();
 }
 </script>
 </body>
