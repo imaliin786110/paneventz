@@ -111,7 +111,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <label for="oFace">Face brightness target: <span id="vFace">56</span></label><input type="range" id="oFace" min="40" max="70" value="56">
 <label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">45</span></label><input type="range" id="oSkin" min="0" max="100" value="45">
 <label for="oGrade">Colour grade (Paneventz look)</label>
-<div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="none">No grade</option></select>
+<div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="mine" id="optMine" disabled>My style (learn it below)</option><option value="none">No grade</option></select>
 <label class="btn" style="display:inline-flex;align-items:center;margin:0">Load .cube LUT<input type="file" id="oCube" accept=".cube" hidden></label></div>
 <label for="oGs">Grade strength: <span id="vGs">70</span></label><input type="range" id="oGs" min="0" max="100" value="70">
 <label for="oDepth">Depth (local contrast, face light, subject pop, vignette): <span id="vDepth">55</span></label><input type="range" id="oDepth" min="0" max="100" value="55">
@@ -122,6 +122,17 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <p class="small" id="cubeNote">Tip: export your own look from Lightroom or Photoshop as a .cube file and load it here.</p>
 </div>
 </div>
+</div></section>
+
+<section class="band" id="learn"><div class="wrap">
+<h2>Learn my style: from your own Lightroom edits</h2>
+<p>This is how Imagen and Aftershoot work, but free and in your browser. Give it the camera files and the same photos after you edited them in Lightroom. It learns your colour, contrast and tone as a personal LUT, then edits every new photo your way.</p>
+<ol class="small" style="line-height:1.7"><li>Pick 10 to 20 photos you already edited, from different light (stage, haldi, outdoor, dark hall).</li><li>Before: the camera files (NEF or JPEG). After: your Lightroom exports (JPEG, <b>same file name</b>, <b>no crop</b>).</li><li>Press Learn. Your style is saved in this browser and appears as “My style” in the colour grade list.</li></ol>
+<div class="row" style="gap:10px;flex-wrap:wrap"><label class="btn" style="display:inline-flex;align-items:center;margin:0">1. Before files (camera)<input type="file" id="lBefore" multiple accept="image/*,.nef,.nrw,.cr2,.cr3,.arw,.dng,.raf,.orf,.rw2" hidden></label>
+<label class="btn" style="display:inline-flex;align-items:center;margin:0">2. After files (Lightroom)<input type="file" id="lAfter" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden></label>
+<button class="pri" id="lGo" disabled>3. Learn my style</button><button id="lExport" disabled>Download my style (.cube)</button><button id="lForget" disabled>Forget my style</button></div>
+<p class="small" id="lStat">No pairs yet.</p>
+<div class="small" id="lList" style="max-height:180px;overflow:auto"></div>
 </div></section>
 
 <section class="band alt" id="pairs"><div class="wrap">
@@ -225,7 +236,8 @@ function touchUp(p,o,max){
  // 2. WHITE BALANCE per scene: read the light from near-neutral pixels, always remove green/magenta tint,
  //    but keep the mood: tungsten/fairy lights stay warm, daylight goes near neutral, blue shade is warmed up.
  let scene='neutral';
- if(o.color){
+ if(o.grade==='mine'&&myLut){scene='your style';const out=[0,0,0];for(let i=0;i<n;i++){const j=i*4;applyLut(myLut,d[j]/255,d[j+1]/255,d[j+2]/255,out);d[j]=255*out[0];d[j+1]=255*out[1];d[j+2]=255*out[2]}}
+ else if(o.color){
   // neutrals are read from the couple's area first (white kurta / dress / shirt near the faces), like a pro clicking the white-balance picker on the outfit
   let sr=0,sg=0,sb=0,cn=0;const lh=new Uint32Array(256);
   const inSub=faces.length?(x,y)=>faces.some(f=>x>f.x-f.w*1.6&&x<f.x+f.w*2.6&&y>f.y&&y<f.y+f.h*6):()=>true;
@@ -241,18 +253,25 @@ function touchUp(p,o,max){
    let k=Math.sqrt(target/temp);if(!o.uniform&&temp>1.25)k=1+(k-1)*.55;
    gr=Math.min(1.25,Math.max(.8,k));gb=Math.min(1.3,Math.max(.8,1/k));gg=Math.min(1.12,Math.max(.88,1+(.985/tint-1)*.9))}
   for(let i=0;i<n;i++){const j=i*4;d[j]=Math.min(255,d[j]*gr);d[j+1]=Math.min(255,d[j+1]*gg);d[j+2]=Math.min(255,d[j+2]*gb)}
-  // EXPOSURE ANCHOR: pros judge exposure on the face. Every photo's face is brought to the same brightness
-  // (no face: the middle grey of the scene), in linear light, with a soft highlight shoulder so white outfits
-  // and fairy lights don't clip (over-exposed photos come down, dark ones come up).
+  // EXPOSURE + TONE ("do no harm" + real grade): exposure is only corrected when the face is clearly too dark or
+  // too bright (a well exposed photo keeps its light). Then a true black point, a highlight roll-off and a strong
+  // S-curve give depth and contrast instead of a flat, lifted "brightened" look.
   const st=faces.length?skinStats(d,w,h,faces):null;
-  let cur,tgt;if(st){cur=st.y/255;tgt=o.faceY}else{const lh2=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh2[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s2=0,tot=Math.ceil(n/5),v=0;for(;v<256;v++){s2+=lh2[v];if(s2>=tot*.5)break}cur=v/255;tgt=.44}
-  const kExp=Math.min(3.2,Math.max(.45,Math.pow(Math.max(.02,tgt)/Math.max(.02,cur),2.2)));T.ev=Math.log2(kExp);
-  let lo=255,cnt=0;{const lh3=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh3[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s3=0,tot=Math.ceil(n/5);for(let v2=0;v2<256;v2++){s3+=lh3[v2];if(s3>=tot*.003){lo=v2;break}}}
-  lo=Math.min(lo,20);
+  const tLin=Math.pow(o.faceY,2.2);                     // slider = ideal face brightness (display), in linear light
+  let kExp=1;
+  if(st){const fl=Math.pow(st.y/255,2.2);
+   if(fl<tLin*.43)kExp=tLin*.54/fl; else if(fl>tLin*1.08)kExp=tLin*.86/fl;
+   else if(o.uniform)kExp=Math.pow(tLin*.72/fl,.3);     // inside the good band: only a small pull, for event consistency
+  }else{const lh2=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh2[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s2=0,tot=Math.ceil(n/5),v=0;for(;v<256;v++){s2+=lh2[v];if(s2>=tot*.5)break}
+   const ml=Math.pow(Math.max(.02,v/255),2.2);if(ml<.06)kExp=.08/ml;else if(ml>.3)kExp=.24/ml}
+  kExp=Math.min(3.2,Math.max(.45,kExp));T.ev=Math.log2(kExp);
+  let lo=0;{const lh3=new Uint32Array(256);for(let i=0;i<n;i+=5){const j=i*4;lh3[(.299*d[j]+.587*d[j+1]+.114*d[j+2])|0]++}let s3=0,tot=Math.ceil(n/5);for(let v2=0;v2<256;v2++){s3+=lh3[v2];if(s3>=tot*.008){lo=v2;break}}}
+  lo=Math.min(lo,40)*.9;                                 // true blacks: 0.8th percentile becomes (almost) black
   const tab=new Uint8ClampedArray(256);
-  for(let v=0;v<256;v++){let x=cl((v-lo)/(255-lo));let L=Math.pow(x,2.2)*kExp;           // linear light * exposure
-   if(L>.5)L=.5+.46*Math.tanh((L-.5)/.46);                                           // highlight shoulder (recovery)
-   x=Math.pow(cl(L),1/2.2);x=x+.14*(x-.5)*(1-Math.abs(2*x-1));tab[v]=255*cl(x)}         // gentle S-curve for depth
+  for(let v=0;v<256;v++){let x=cl((v-lo)/(255-lo));let L=Math.pow(x,2.2)*kExp;            // linear light * exposure
+   if(L>.6)L=.6+.4*Math.tanh((L-.6)/.4);x=Math.pow(cl(L),1/2.2);                      // linear shoulder when exposure goes up
+   if(x>.88)x=.88+.12*Math.tanh((x-.88)/.12);                                        // highlight roll-off (no hard clip)
+   x=x+.32*(x-.5)*(1-Math.abs(2*x-1));tab[v]=255*cl(x)}                                  // strong S-curve = depth
   for(let i=0;i<n;i++){const j=i*4;d[j]=tab[d[j]|0];d[j+1]=tab[d[j+1]|0];d[j+2]=tab[d[j+2]|0]}
  }
  T.scene=scene;T.color=performance.now()-t0;t0=performance.now();
@@ -417,8 +436,56 @@ function renderStudio(){if(!sel||!sel.img)return;const id=++rq;requestAnimationF
 for(const[k,v]of[['oFace','vFace'],['oDepth','vDepth'],['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
 for(const k of['oColor','oGrade','oBox','oMatch','oUni'])$(k).addEventListener('change',renderStudio);
 $('slide').addEventListener('input',e=>{const v=e.target.value;$('cA').style.clipPath='inset(0 0 0 '+v+'%)';$('bar').style.left=v+'%'});
+/* ---------- learn my style: fit a personal 3D LUT from before/after pairs ---------- */
+let myLut=null,lB=[],lA=[];
+const stemOf=n=>n.replace(/\.[^.]+$/,'').toLowerCase().replace(/[-_ ](edit(ed)?|copy|final|lr|export)(-?\d+)?$/,'').trim();
+function lPairs(){const m=new Map(lA.map(f=>[stemOf(f.name),f]));return lB.map(b=>({b,a:m.get(stemOf(b.name))}))}
+function lShow(){const ps=lPairs(),ok=ps.filter(p=>p.a);$('lGo').disabled=!ok.length;
+ $('lStat').textContent=lB.length||lA.length?ok.length+' matched pair'+(ok.length===1?'':'s')+' (before '+lB.length+', after '+lA.length+')'+(ok.length&&ok.length<8?'. 10 to 20 pairs give a better result.':'.'):'No pairs yet.';
+ $('lList').innerHTML=ps.map(p=>esc(p.b.name)+' → '+(p.a?esc(p.a.name)+' ✓':'<span style="color:#b00">no After file with the same name</span>')).join('<br>')}
+for(const[id,arr]of[['lBefore','B'],['lAfter','A']])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(arr==='B')lB=fs;else lA=fs;lShow()});
+async function readAny(f){return RAWX.test(f.name)?await rawPreview(f):await load(URL.createObjectURL(f))}
+function fitLut(samples,N=17){ // samples: array of [Float32Array before, Float32Array after] rgb 0..1
+ const M=N*N*N,ws=new Float64Array(M),os=new Float64Array(M*3),m=N-1;
+ for(const[B,A]of samples)for(let i=0;i<B.length;i+=3){const r=B[i],g=B[i+1],b=B[i+2];
+  const clip=(r>.985&&g>.985&&b>.985)?.15:1;  // blown highlights carry little information
+  const x=r*m,y=g*m,z=b*m,x0=Math.min(m-1,x|0),y0=Math.min(m-1,y|0),z0=Math.min(m-1,z|0),fx=x-x0,fy=y-y0,fz=z-z0;
+  const dr=A[i]-r,dg=A[i+1]-g,db=A[i+2]-b;
+  for(let c=0;c<8;c++){const dx=c&1,dy=c>>1&1,dz=c>>2&1,w=clip*(dx?fx:1-fx)*(dy?fy:1-fy)*(dz?fz:1-fz);if(w<1e-6)continue;
+   const k=((z0+dz)*N+(y0+dy))*N+(x0+dx);ws[k]+=w;os[k*3]+=w*dr;os[k*3+1]+=w*dg;os[k*3+2]+=w*db}}
+ // smooth solve: data term + neighbour smoothness; empty colours borrow from their neighbours, far away ones fall back to "no change"
+ let off=new Float64Array(M*3),nx=new Float64Array(M*3);const lam=4;
+ for(let it=0;it<200;it++){for(let z=0;z<N;z++)for(let y=0;y<N;y++)for(let x=0;x<N;x++){const k=(z*N+y)*N+x;let cnt=0,s0=0,s1=0,s2=0;
+   for(const[ax,ay,az]of[[x-1,y,z],[x+1,y,z],[x,y-1,z],[x,y+1,z],[x,y,z-1],[x,y,z+1]]){if(ax<0||ay<0||az<0||ax>m||ay>m||az>m)continue;const q=((az*N+ay)*N+ax)*3;s0+=off[q];s1+=off[q+1];s2+=off[q+2];cnt++}
+   const den=ws[k]+lam+.02;nx[k*3]=(os[k*3]+lam*s0/cnt)/den;nx[k*3+1]=(os[k*3+1]+lam*s1/cnt)/den;nx[k*3+2]=(os[k*3+2]+lam*s2/cnt)/den}
+  [off,nx]=[nx,off]}
+ const t=new Float32Array(M*3);for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){const k=(b*N+g)*N+r;t[k*3]=cl(r/m+off[k*3]);t[k*3+1]=cl(g/m+off[k*3+1]);t[k*3+2]=cl(b/m+off[k*3+2])}
+ return{N,t}}
+function lutErr(L,samples){let e0=0,e1=0,c=0;const out=[0,0,0];for(const[B,A]of samples)for(let i=0;i<B.length;i+=27){applyLut(L,B[i],B[i+1],B[i+2],out);
+ e0+=Math.hypot(A[i]-B[i],A[i+1]-B[i+1],A[i+2]-B[i+2]);e1+=Math.hypot(A[i]-out[0],A[i+1]-out[1],A[i+2]-out[2]);c++}return[255*e0/c,255*e1/c]}
+function useMine(L,note){myLut=L;const o=$('optMine');o.disabled=false;o.textContent='My style'+(note?' ('+note+')':'');$('lExport').disabled=false;$('lForget').disabled=false}
+$('lGo').onclick=async()=>{const ps=lPairs().filter(p=>p.a);$('lGo').disabled=true;const samples=[],skipped=[];
+ for(let i=0;i<ps.length;i++){const{b,a}=ps[i];$('lStat').textContent='Reading pair '+(i+1)+' of '+ps.length+': '+b.name+'…';
+  try{const ib=await readAny(b),ia=await readAny(a);const rb=ib.naturalWidth/ib.naturalHeight,ra=ia.naturalWidth/ia.naturalHeight;
+   if(Math.abs(rb/ra-1)>.02){skipped.push(b.name+' (cropped or rotated in Lightroom)');continue}
+   const cb=toCanvas(ib,420),W=cb.width,H=cb.height,ca=document.createElement('canvas');ca.width=W;ca.height=H;ca.getContext('2d').drawImage(ia,0,0,W,H);
+   const db=cb.getContext('2d').getImageData(0,0,W,H).data,da=ca.getContext('2d').getImageData(0,0,W,H).data,B=new Float32Array(W*H*3),A=new Float32Array(W*H*3);
+   for(let k=0,q=0;k<db.length;k+=4,q+=3){B[q]=db[k]/255;B[q+1]=db[k+1]/255;B[q+2]=db[k+2]/255;A[q]=da[k]/255;A[q+1]=da[k+1]/255;A[q+2]=da[k+2]/255}
+   samples.push([B,A])}catch(e){skipped.push(b.name+' (could not open)')}
+  await new Promise(r=>setTimeout(r,0))}
+ if(!samples.length){$('lStat').textContent='No usable pairs. '+skipped.join(', ');$('lGo').disabled=false;return}
+ $('lStat').textContent='Learning your style from '+samples.length+' pairs…';await new Promise(r=>setTimeout(r,30));
+ const L=fitLut(samples),[e0,e1]=lutErr(L,samples);
+ try{localStorage.setItem('pz_mystyle',JSON.stringify({N:L.N,t:Array.from(L.t,v=>+v.toFixed(4)),pairs:samples.length,at:Date.now()}))}catch(e){}
+ useMine(L,samples.length+' photos');$('oGrade').value='mine';
+ $('lStat').textContent='Learned from '+samples.length+' pair'+(samples.length>1?'s':'')+'. Difference to your edits went from '+e0.toFixed(1)+' to '+e1.toFixed(1)+' (lower is closer). “My style” is now selected and applied to every photo.'+(skipped.length?' Skipped: '+skipped.join(', ')+'.':'');
+ $('lGo').disabled=false;$('applyAll').click();renderStudio()};
+$('lExport').onclick=()=>{if(!myLut)return;const N=myLut.N,t=myLut.t;let s='TITLE "Paneventz My style"\nLUT_3D_SIZE '+N+'\n';for(let k=0;k<N*N*N;k++)s+=t[k*3].toFixed(6)+' '+t[k*3+1].toFixed(6)+' '+t[k*3+2].toFixed(6)+'\n';
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/plain'}));a.download='paneventz-my-style.cube';a.click()};
+$('lForget').onclick=()=>{localStorage.removeItem('pz_mystyle');myLut=null;const o=$('optMine');o.disabled=true;o.textContent='My style (learn it below)';if($('oGrade').value==='mine')$('oGrade').value='cine';$('lExport').disabled=true;$('lForget').disabled=true;$('lStat').textContent='Your style was removed from this browser.';renderStudio()};
+try{const sv=JSON.parse(localStorage.getItem('pz_mystyle')||'null');if(sv&&sv.N&&sv.t.length===sv.N**3*3){useMine({N:sv.N,t:Float32Array.from(sv.t)},sv.pairs+' photos');$('lStat').textContent='Your saved style is loaded (learned from '+sv.pairs+' photos). Pick “My style” in the colour grade list.'}}catch(e){}
 $('oCube').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{customLut=parseCube(await f.text());let o=$('oGrade').querySelector('[value=cube]');if(!o){o=document.createElement('option');o.value='cube';$('oGrade').append(o)}o.textContent='Your LUT: '+f.name;$('oGrade').value='cube';$('cubeNote').textContent='Loaded '+f.name+' ('+customLut.N+'×'+customLut.N+'×'+customLut.N+').';renderStudio()}catch(err){$('cubeNote').textContent='That file is not a 3D .cube LUT. Try exporting a 3D LUT from Lightroom or Photoshop.'}});
-$('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
+$('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){if(!p.img)continue;await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
 
 /* ---------- client phone ---------- */
 function drawClient(){const s=$('scr');
