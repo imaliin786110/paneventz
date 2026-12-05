@@ -67,6 +67,7 @@ input[type=range]{width:100%;accent-color:var(--wine);height:28px}
 .faces img{width:100%;height:100%;object-fit:cover}
 table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px}
 .pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:12px;overflow:hidden;position:relative}.pair img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}.pair span{position:absolute;bottom:8px;font:700 12px Manrope;color:#fff;background:#0009;padding:3px 8px;border-radius:999px}
+.upl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:18px 0 4px}.btn.big{min-height:56px;font-size:18px;padding:0 26px;display:inline-flex;align-items:center;background:var(--wine);border-color:var(--wine);color:light-dark(#fff,#1a0d12)}
 .steps{display:grid;gap:10px;margin:0;padding:0;list-style:none}.steps li{border-left:3px solid var(--gold);padding:4px 0 4px 12px}
 @media(max-width:860px){.studio,.client{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
@@ -79,6 +80,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <h1>Paneventz Live: shoot on camera, the couple sees it touched up within seconds</h1>
 <p>A working demo of the new live gallery, built only with free tools. Everything on this page runs in your browser: free face AI (face-api.js, the same library your site already uses) and our own touch-up code. No paid API, no token limits.</p>
 <p class="small">Demo photos are your website images, made darker, cooler and flatter so they look like straight-from-camera files.</p>
+<div class="upl"><label class="btn pri big">Upload photos (JPEG or RAW)<input type="file" id="uploadTop" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><span class="small">Select one or many. CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2 and JPEG all work. Photos stay on your computer.</span></div>
 <nav class="nav"><a href="#camera">1. Camera feed</a><a href="#studio">2. Auto touch-up</a><a href="#pairs">All photos before/after</a><a href="#client">3. Client link preview</a><a href="#stack">4. Free tools used</a></nav>
 </div></header>
 
@@ -86,7 +88,9 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <h2>1. Camera feed: photos arrive as you shoot</h2>
 <p>In the real build, the camera sends each photo over Wi-Fi (its built-in FTP). Here we simulate a shoot: each photo lands, faces are detected, the auto touch-up runs, and it goes live in the client link.</p>
 <div class="status" id="stat"><span class="dot"></span><span>Loading free face AI models (about 12 MB, first time only)…</span></div>
-<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="shoot" disabled>Start shoot</button><button id="reset" disabled>Reset</button></div>
+<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="set" aria-label="Demo photo set"><option value="wed">Demo wedding photos (12, free from Unsplash)</option><option value="site">Your website photos (7)</option></select><button class="pri" id="shoot" disabled>Start shoot</button><label class="btn" style="display:inline-flex;align-items:center">Upload your own photos<input type="file" id="upload" accept="image/*,.jpg,.jpeg,.png,.cr2,.cr3,.crw,.nef,.nrw,.arw,.srf,.sr2,.dng,.raf,.orf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.erf,.kdc,.mrw,.x3f" multiple hidden></label><button id="reset" disabled>Clear</button></div>
+<p class="small">Demo photos are made to look like straight-from-camera files: some dark with green low-light noise, some orange under tungsten bulbs, some blue in shade. Your own uploads are used as they are. RAW files use the full-size preview the camera saves inside them. Nothing leaves your computer.</p>
+<details id="credits" class="small"><summary>Photo credits (Unsplash licence, free to use)</summary><div id="creditList"></div></details>
 <div class="strip" id="strip"></div>
 </div></section>
 
@@ -108,7 +112,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <label for="oGs">Grade strength: <span id="vGs">80</span></label><input type="range" id="oGs" min="0" max="100" value="80">
 <label for="oBg">Background soften + vignette: <span id="vBg">35</span></label><input type="range" id="oBg" min="0" max="100" value="35">
 <label><input type="checkbox" id="oBox"> Show detected faces</label>
-<div class="row" style="margin-top:16px"><button class="pri" id="applyAll">Use this style for the whole event</button></div>
+<div class="row" style="margin-top:16px"><button id="markCouple">Mark faces in this photo as the couple</button><button class="pri" id="applyAll">Use this style for the whole event</button></div>
 <p class="small" id="cubeNote">Tip: export your own look from Lightroom or Photoshop as a .cube file and load it here.</p>
 </div>
 </div>
@@ -126,7 +130,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <div>
 <p>This is the private link you'd post on your story, for example <b>paneventz.in/live/zoya-ayaan</b>. It asks for the password first. New photos appear on their own while you are still shooting.</p>
 <ul class="steps">
-<li><b>Bride &amp; Groom</b>: face AI finds every photo with the couple. For this demo the bride is enrolled from photo 1 and the groom from photo 2.</li>
+<li><b>Couple</b>: face AI finds every photo with the bride and groom. The couple is taken from the first photo with a face; in the touch-up section you can pick any photo and tap “Mark faces in this photo as the couple”. The free demo photos are all different couples, so to test face sorting properly, upload several photos of one couple.</li>
 <li><b>All photos</b>: every touched-up photo from the event.</li>
 <li><b>Find me</b>: a guest uploads a selfie (or taps a sample face) and sees only their photos.</li>
 </ul>
@@ -153,12 +157,12 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <script>
 {
-const PH=[['p1','Bride portrait'],['p2','Groom portrait'],['p3','Couple, candid'],['p4','Couple, close'],['p5','Couple, venue'],['p6','Couple, reception'],['p7','Varmala crowd']];
 const $=id=>document.getElementById(id);
-const photos=[];let ai=false,sel=null,shootTimer=null,bride=null,groom=null,customLut=null,unlocked=false,tab='couple',seen=new Set(),findRes=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const photos=[];let ai=false,sel=null,shootTimer=null,customLut=null,unlocked=false,tab='couple',seen=new Set(),findRes=null;
 const opts=()=>({nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
 let eventOpts=opts();
-const load=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});
+const load=(src,cors)=>new Promise((r,j)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=j;i.src=src});
 function setStat(t,ok){$('stat').innerHTML='<span class="dot'+(ok?' ok':'')+'"></span><span></span>';$('stat').lastChild.textContent=t}
 
 /* ---------- image helpers ---------- */
@@ -262,24 +266,52 @@ async function detect(p){const c=toCanvas(p.img,900);p.fw=c.width;p.fc=c;
  const r=await faceapi.detectAllFaces(c,new faceapi.SsdMobilenetv1Options({minConfidence:.45})).withFaceLandmarks().withFaceDescriptors();
  p.faces=r.map(x=>({box:x.detection.box,desc:x.descriptor}))}
 function biggest(p){return p.faces.slice().sort((a,b)=>b.box.width-a.box.width)[0]}
-function tagAll(){for(const p of photos){p.bride=!!(bride&&p.faces.some(f=>dist(f.desc,bride)<TH));p.groom=!!(groom&&p.faces.some(f=>dist(f.desc,groom)<TH))}}
 function crop(p,f){const c=document.createElement('canvas');c.width=c.height=96;const pad=f.box.width*.25;c.getContext('2d').drawImage(p.fc,f.box.x-pad,f.box.y-pad,f.box.width+2*pad,f.box.height+2*pad,0,0,96,96);return c.toDataURL('image/jpeg',.85)}
 
 /* ---------- camera feed ---------- */
-function drawPairs(){$('pairGrid').innerHTML=photos.filter(p=>p.edited).map(p=>'<div class="pair"><img alt="'+p.t+' before" src="'+p.src+'"><img alt="'+p.t+' after" src="'+p.edited+'"><span style="left:8px">Before</span><span style="right:8px">After</span></div>').join('')||'<p class="small">Photos appear here as they arrive from the camera.</p>'}
-function drawStrip(){drawPairs();const s=$('strip');s.innerHTML=PH.map(([id,t],i)=>{const p=photos.find(q=>q.id===id);if(!p)return'<div class="empty">Waiting for shot '+(i+1)+'</div>';
- const tags=[p.bride&&'Bride',p.groom&&'Groom'].filter(Boolean).join(' + ');
- return'<button class="frame'+(sel===p?' sel':'')+'" data-id="'+id+'"><img alt="'+t+'" src="'+(p.edited||p.src)+'"><div class="meta"><div>'+t+'</div><div class="st'+(p.status==='Live in client link'?' ok':'')+'">'+p.status+'</div><div class="small">'+p.faces.length+' face'+(p.faces.length===1?'':'s')+(tags?' · '+tags:'')+'</div></div></button>'}).join('')}
+const U=id=>'https://images.unsplash.com/photo-'+id+'?w=1400&q=88&fm=jpg&fit=max';
+// look: how the "camera file" is simulated. normal = slightly flat/dark, low = low light + heavy green noise, tung = orange tungsten cast, shade = cold blue shade
+const SETS={
+ wed:[['1610173827043-9db50e0d8ef9','Bride portrait','normal'],['1587271636175-90d58cdad458','Pheras under the mandap','tung'],['1722952934708-749c22eb2e58','Couple portrait','shade'],['1621801306185-8c0ccf9c8eb8','Mehndi hands, low light','low'],['1681717166573-f71589207785','Haldi splash','normal'],['1681717165154-00750796278c','Haldi with family','shade'],['1599462616558-2b75fd26a283','Couple moment','low'],['1587271407850-8d438ca9fdf2','Ritual in the hall','tung'],['1630526720753-aa4e71acf67d','Couple by the river','shade'],['1665960213508-48f07086d49c','Couple, traditional wear','normal'],['1634693343333-9b6013c30d57','Haldi, women of the family','tung'],['1758314243773-c8fb632493e6','Bride at haldi','low']].map(([id,t,look])=>({src:U(id),t,look,credit:'https://unsplash.com/photos/'+id})),
+ site:[['p1','Bride portrait'],['p2','Groom portrait'],['p3','Couple, candid'],['p4','Couple, close'],['p5','Couple, venue'],['p6','Couple, reception'],['p7','Varmala crowd']].map(([id,t])=>({src:'img/'+id+'.jpg',t,look:'none'}))};
+let queue=[],seq=0,couple=[];
+const LOOK={normal:{ex:.8,flat:.84,sat:.85,r:.94,b:1.06,nz:.014},low:{ex:.5,flat:.8,sat:.8,r:.95,b:1.02,nz:.045,green:1},tung:{ex:.8,flat:.85,sat:.9,r:1.12,b:.8,nz:.018},shade:{ex:.78,flat:.84,sat:.82,r:.88,b:1.14,nz:.016}};
+function cameraFile(img,look){ // turn a finished photo into a believable straight-from-camera JPEG
+ const L=LOOK[look];if(!L)return null;const c=toCanvas(img,1400),x=c.getContext('2d',{willReadFrequently:true}),im=x.getImageData(0,0,c.width,c.height),d=im.data;
+ for(let i=0;i<d.length;i+=4){let r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;r=.5+(r-.5)*L.flat;g=.5+(g-.5)*L.flat;b=.5+(b-.5)*L.flat;r*=L.ex*L.r;g*=L.ex;b*=L.ex*L.b;const m=(r+g+b)/3;r=m+(r-m)*L.sat;g=m+(g-m)*L.sat;b=m+(b-m)*L.sat;
+  const n=(Math.random()-.5)*2*L.nz;let gn=L.green?(Math.random()-.5)*L.nz*1.6:0;d[i]=255*(r+n-gn*.5);d[i+1]=255*(g+n+gn);d[i+2]=255*(b+n-gn*.5)}
+ x.putImageData(im,0,0);return c.toDataURL('image/jpeg',.9)}
+function drawPairs(){$('pairGrid').innerHTML=photos.filter(p=>p.edited).map(p=>'<div class="pair"><img alt="'+esc(p.t)+' before" src="'+p.src+'"><img alt="'+esc(p.t)+' after" src="'+p.edited+'"><span style="left:8px">Before</span><span style="right:8px">After</span></div>').join('')||'<p class="small">Photos appear here as they arrive from the camera.</p>'}
+function tagAll(){for(const p of photos)p.couple=!!(couple.length&&p.faces.some(f=>couple.some(c=>dist(f.desc,c)<TH)))}
+function drawStrip(){drawPairs();const s=$('strip');let h=photos.map(p=>{const tags=p.couple?' · Couple':'';
+ return'<button class="frame'+(sel===p?' sel':'')+'" data-id="'+p.id+'"><img alt="'+esc(p.t)+'" src="'+(p.edited||p.src)+'"><div class="meta"><div>'+esc(p.t)+'</div><div class="st'+(p.status==='Live in client link'?' ok':'')+'">'+p.status+(p.ms?' · '+(p.ms/1000).toFixed(1)+' s':'')+'</div><div class="small">'+p.faces.length+' face'+(p.faces.length===1?'':'s')+tags+'</div></div></button>'}).join('');
+ for(let i=0;i<Math.min(queue.length,4);i++)h+='<div class="empty">Next shot: '+esc(queue[i].t)+'</div>';
+ s.innerHTML=h||'<div class="empty">No photos yet</div>'}
 $('strip').addEventListener('click',e=>{const b=e.target.closest('.frame');if(!b)return;sel=photos.find(p=>p.id===b.dataset.id);drawStrip();renderStudio();$('studio').scrollIntoView({behavior:'smooth'})});
-async function arrive(i){const[id,t]=PH[i];const src='img/'+id+'.jpg';const p={id,t,src,status:'Received from camera',faces:[]};p.img=await load(src);photos.push(p);drawStrip();
- const t0=performance.now();p.status='Finding faces…';drawStrip();await detect(p);
- if(id==='p1'&&p.faces.length)bride=biggest(p).desc;if(id==='p2'&&p.faces.length)groom=biggest(p).desc;tagAll();
+async function arrive(item){const p={id:'x'+(++seq),t:item.t,status:'Received from camera',faces:[],credit:item.credit};
+ try{const raw=await load(item.src,!!item.credit);const cam=cameraFile(raw,item.look);p.src=cam||item.src;p.img=cam?await load(cam):raw}catch(err){return false}
+ photos.push(p);drawStrip();const t0=performance.now();p.status='Finding faces…';drawStrip();await detect(p);
+ if(!couple.length&&p.faces.length)couple=[biggest(p).desc];tagAll();
  p.status='Touching up…';drawStrip();await new Promise(r=>setTimeout(r,30));
  p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88);p.ms=Math.round(performance.now()-t0);
- p.status='Live in client link';drawStrip();drawClient();if(!sel){sel=p;renderStudio()}}
-async function shoot(){reset();$('shoot').disabled=true;for(let i=0;i<PH.length;i++){await arrive(i);await new Promise(r=>shootTimer=setTimeout(r,900))}$('shoot').disabled=false;$('shoot').textContent='Shoot again'}
-function reset(){photos.length=0;sel=null;bride=groom=null;seen.clear();findRes=null;drawStrip();drawClient();const g=$('cB').getContext('2d');$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999)}
+ p.status='Live in client link';drawStrip();drawClient();if(!sel){sel=p;renderStudio()}return true}
+let running=false;
+async function run(){if(running)return;running=true;let fails=0;while(queue.length){const it=queue.shift();drawStrip();if(!await arrive(it))fails++;await new Promise(r=>shootTimer=setTimeout(r,700))}running=false;drawStrip();
+ if(fails)setStat(fails+' photo(s) could not be loaded (check internet). The rest worked.',false)}
+function shoot(){reset();const set=$('set').value;queue=SETS[set].slice();$('credits').hidden=set!=='wed';run()}
+function reset(){queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999)}
 $('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);reset()};
+const RAWX=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|rwl|3fr|iiq|erf|kdc|mrw|x3f)$/i;
+async function rawPreview(f){const buf=new Uint8Array(await f.arrayBuffer());let best=null,bestPx=0,tries=0;
+ for(let i=0;i<buf.length-3&&tries<40;i++){if(buf[i]===0xFF&&buf[i+1]===0xD8&&buf[i+2]===0xFF){tries++;
+  try{const bm=await createImageBitmap(new Blob([buf.subarray(i)],{type:'image/jpeg'}));const px=bm.width*bm.height;if(px>bestPx){bestPx=px;best={i,w:bm.width,h:bm.height}}bm.close()}catch(e){}
+  if(bestPx>8e6)break}}
+ if(!best)throw new Error('no preview');return URL.createObjectURL(new Blob([buf.subarray(best.i)],{type:'image/jpeg'}))}
+async function addFiles(files){const list=[...files];if(!list.length)return;setStat('Reading '+list.length+' photo(s)…',true);let bad=0;
+ for(const f of list){try{const isRaw=RAWX.test(f.name);const src=isRaw?await rawPreview(f):URL.createObjectURL(f);queue.push({src,t:f.name+(isRaw?' (RAW)':''),look:'none'});drawStrip();run()}catch(e){bad++}}
+ setStat(bad?bad+' file(s) could not be read. RAW files need a built-in preview, which almost every camera saves.':'Your photos are being touched up below.',!bad)}
+for(const id of['upload','uploadTop'])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';$('camera').scrollIntoView({behavior:'smooth'});addFiles(fs)});
+$('markCouple').onclick=()=>{if(!sel||!sel.faces.length){$('times').textContent='No faces found in this photo, so it cannot be used to mark the couple.';return}couple=sel.faces.map(f=>f.desc);tagAll();drawStrip();drawClient();$('markCouple').textContent='Marked ✓ ('+sel.faces.length+' face'+(sel.faces.length>1?'s':'')+')';setTimeout(()=>$('markCouple').textContent='Mark faces in this photo as the couple',2500)};
 
 /* ---------- studio ---------- */
 let rq=0;
@@ -293,11 +325,10 @@ $('oCube').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)r
 $('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
 
 /* ---------- client phone ---------- */
-const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function drawClient(){const s=$('scr');
  if(!unlocked){s.innerHTML='<form class="lock" id="lockF"><div class="small">Private gallery</div><h3>Zoya &amp; Ayaan</h3><div class="small">Wedding · Mumbai</div><input type="password" id="pw" placeholder="Enter password" aria-label="Gallery password" autocomplete="off"><div class="err" id="pwErr"></div><button class="pri">Open gallery</button></form>';
   $('lockF').onsubmit=e=>{e.preventDefault();if($('pw').value.trim()==='zoya2026'){unlocked=true;drawClient()}else $('pwErr').textContent='Wrong password. Ask your photographer.'};return}
- const live=photos.filter(p=>p.edited),couple=live.filter(p=>p.bride||p.groom);
+ const live=photos.filter(p=>p.edited),couple=live.filter(p=>p.couple);
  let list=tab==='couple'?couple:tab==='all'?live:(findRes||[]);
  let h='<div class="chead"><div class="small">Paneventz · Live</div><h3>Zoya &amp; Ayaan</h3><div class="small">'+live.length+' photos so far · updates live</div></div><div class="tabs" role="group" aria-label="Gallery view">'+
   [['couple','Couple ('+couple.length+')'],['all','All ('+live.length+')'],['find','Find me']].map(([k,l])=>'<button data-tab="'+k+'" aria-pressed="'+(tab===k)+'">'+esc(l)+'</button>').join('')+'</div>';
@@ -317,6 +348,7 @@ $('lbClose').onclick=()=>$('lb').classList.remove('on');
 /* ---------- start ---------- */
 const MP=location.pathname.startsWith('/live-demo')?'/models':'models';
 drawStrip();drawClient();
+$('creditList').innerHTML=SETS.wed.map(x=>'<div><a href="'+x.credit+'" target="_blank" rel="noopener">'+esc(x.t)+'</a></div>').join('');
 (async()=>{try{if(!window.faceapi)throw new Error('lib');await faceapi.nets.ssdMobilenetv1.loadFromUri(MP);await faceapi.nets.faceLandmark68Net.loadFromUri(MP);await faceapi.nets.faceRecognitionNet.loadFromUri(MP);ai=true;setStat('Face AI ready. Shooting has started.',true)}
  catch(err){setStat('Face AI could not load here, so face features are off. Touch-up still works.',false)}
  $('shoot').disabled=false;$('reset').disabled=false;shoot()})();
