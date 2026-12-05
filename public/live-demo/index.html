@@ -105,16 +105,18 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 <div class="times" id="times">Tap a photo from the camera feed to open it here.</div>
 </div>
 <div class="ctl">
-<label for="oNr">Noise cleanup (green/colour noise + grain): <span id="vNr">45</span></label><input type="range" id="oNr" min="0" max="100" value="45">
+<label for="oNr">Noise cleanup (auto-adjusts to how noisy the photo is): <span id="vNr">45</span></label><input type="range" id="oNr" min="0" max="100" value="45">
 <label><input type="checkbox" id="oColor" checked> White balance + exposure (auto, keeps warm ambience)</label>
 <label for="oSkin">Natural skin (even tone + soft smoothing, faces only): <span id="vSkin">45</span></label><input type="range" id="oSkin" min="0" max="100" value="45">
 <label for="oGrade">Colour grade (Paneventz look)</label>
 <div class="row"><select id="oGrade"><option value="cine">Cinematic Wedding</option><option value="warm">Paneventz Warm</option><option value="royal">Royal Teal &amp; Gold</option><option value="haldi">Haldi Gold</option><option value="pastel">Soft Pastel</option><option value="none">No grade</option></select>
 <label class="btn" style="display:inline-flex;align-items:center;margin:0">Load .cube LUT<input type="file" id="oCube" accept=".cube" hidden></label></div>
 <label for="oGs">Grade strength: <span id="vGs">70</span></label><input type="range" id="oGs" min="0" max="100" value="70">
-<label for="oBg">Background soften + vignette: <span id="vBg">10</span></label><input type="range" id="oBg" min="0" max="100" value="10">
+<label for="oDepth">Depth (local contrast, face light, subject pop, vignette): <span id="vDepth">55</span></label><input type="range" id="oDepth" min="0" max="100" value="55">
+<label for="oBg">Background blur (optional): <span id="vBg">0</span></label><input type="range" id="oBg" min="0" max="100" value="0">
+<label><input type="checkbox" id="oMatch" checked> Same look in every photo (match skin colour + brightness to the event reference)</label>
 <label><input type="checkbox" id="oBox"> Show detected faces</label>
-<div class="row" style="margin-top:16px"><button id="markCouple">Mark faces in this photo as the couple</button><button class="pri" id="applyAll">Use this style for the whole event</button></div>
+<div class="row" style="margin-top:16px"><button id="setRef">Use this photo as the event reference</button><button id="markCouple">Mark faces in this photo as the couple</button><button class="pri" id="applyAll">Use this style for the whole event</button></div>
 <p class="small" id="cubeNote">Tip: export your own look from Lightroom or Photoshop as a .cube file and load it here.</p>
 </div>
 </div>
@@ -162,7 +164,7 @@ table{border-collapse:collapse;width:100%;margin-top:12px}th,td{text-align:left;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const photos=[];let ai=false,sel=null,shootTimer=null,customLut=null,unlocked=false,tab='couple',seen=new Set(),findRes=null;
-const opts=()=>({nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
+const opts=()=>({depth:+$('oDepth').value/100,match:$('oMatch').checked,nr:+$('oNr').value/100,color:$('oColor').checked,skin:+$('oSkin').value/100,grade:$('oGrade').value,gs:+$('oGs').value/100,bg:+$('oBg').value/100,box:$('oBox').checked});
 let eventOpts=opts();
 const load=(src,cors)=>new Promise((r,j)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=j;i.src=src});
 function setStat(t,ok){$('stat').innerHTML='<span class="dot'+(ok?' ok':'')+'"></span><span></span>';$('stat').lastChild.textContent=t}
@@ -179,7 +181,7 @@ const cl=v=>v<0?0:v>1?1:v;
 const sCurve=(v,k)=>cl(v+k*(v-.5)*(1-Math.abs(2*v-1)));
 const PRE={
  warm:(r,g,b)=>{r=sCurve(r,.25);g=sCurve(g,.22);b=sCurve(b,.2);const l=.3*r+.59*g+.11*b;r+=.05*l+.015;g+=.015*l;b-=.03*l;const s=1.08;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
- cine:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=Math.max(0,1-l*2.5),hi=Math.max(0,(l-.45)/.55);const sk=(r>g&&g>b&&r-b>.06)?1:0;r=sCurve(r,.18);g=sCurve(g,.17);b=sCurve(b,.16);r+=.035*hi-.012*sh*(1-sk);g+=.015*hi+.004*sh;b+=-.025*hi+.02*sh*(1-sk);const L2=.3*r+.59*g+.11*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=1+.12*(1-(mx-mn));return[cl(L2+(r-L2)*s),cl(L2+(g-L2)*s),cl(L2+(b-L2)*s)]},
+ cine:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=Math.max(0,1-l*2.5),hi=Math.max(0,(l-.45)/.55);const sk=(r>g&&g>b&&r-b>.06)?1:0;r=sCurve(r,.18);g=sCurve(g,.17);b=sCurve(b,.16);r+=.035*hi-.012*sh*(1-sk);g+=.004*hi+.004*sh;b+=-.025*hi+.02*sh*(1-sk);const L2=.3*r+.59*g+.11*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),s=1+.12*(1-(mx-mn));return[cl(L2+(r-L2)*s),cl(L2+(g-L2)*s),cl(L2+(b-L2)*s)]},
  royal:(r,g,b)=>{const l=.3*r+.59*g+.11*b,sh=1-l,hi=l;r=sCurve(r,.35)-.04*sh+.06*hi;g=sCurve(g,.33)+.01*sh+.015*hi;b=sCurve(b,.3)+.06*sh-.05*hi;return[cl(r),cl(g),cl(b)]},
  haldi:(r,g,b)=>{const l=.3*r+.59*g+.11*b;r=sCurve(r,.15)+.06*l;g=sCurve(g,.15)+.035*l;b=sCurve(b,.12)-.06*l;const s=1.15;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]},
  pastel:(r,g,b)=>{r=.06+r*.9;g=.06+g*.9;b=.07+b*.9;const l=.3*r+.59*g+.11*b,s=.82;r+=.02;b+=.015;return[cl(l+(r-l)*s),cl(l+(g-l)*s),cl(l+(b-l)*s)]}};
@@ -192,77 +194,115 @@ function applyLut(L,r,g,b,out){const N=L.N,t=L.t,m=N-1;const x=r*m,y=g*m,z=b*m;c
   const c00=I(x0,y0,z0)*(1-fx)+I(x0+1,y0,z0)*fx,c10=I(x0,y0+1,z0)*(1-fx)+I(x0+1,y0+1,z0)*fx,c01=I(x0,y0,z0+1)*(1-fx)+I(x0+1,y0,z0+1)*fx,c11=I(x0,y0+1,z0+1)*(1-fx)+I(x0+1,y0+1,z0+1)*fx;
   out[c]=(c00*(1-fy)+c10*fy)*(1-fz)+(c01*(1-fy)+c11*fy)*fz}}
 
-/* ---------- the auto touch-up pipeline ---------- */
+/* ---------- the auto touch-up pipeline ----------
+   Order follows a pro wedding Lightroom workflow: noise -> white balance (per scene) -> exposure/contrast ->
+   skin (HSL-style orange fix, even tone, gentle smoothing) -> colour grade -> depth (local contrast, face light,
+   subject separation, vignette) -> event consistency (match skin + exposure to the event reference) -> sharpen. */
+let refSkin=null; // event reference: skin colour + brightness every photo is matched to
+function faceBoxes(p,w){const sc=w/p.fw;return p.faces.map(f=>({x:f.box.x*sc,y:f.box.y*sc,w:f.box.width*sc,h:f.box.height*sc}))}
+function isSkin(R,G,B){const cb=128-.1687*R-.3313*G+.5*B,cr=128+.5*R-.4187*G-.0813*B;return cb>=75&&cb<=132&&cr>=133&&cr<=178&&R>55}
+function skinStats(d,w,h,faces){let Y=0,Cb=0,Cr=0,n=0;for(const f of faces){const x0=Math.max(0,f.x+f.w*.2|0),x1=Math.min(w,f.x+f.w*.8|0),y0=Math.max(0,f.y+f.h*.25|0),y1=Math.min(h,f.y+f.h*.85|0);
+ for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){const j=(y*w+x)*4,R=d[j],G=d[j+1],B=d[j+2];if(!isSkin(R,G,B))continue;Y+=.299*R+.587*G+.114*B;Cb+=128-.1687*R-.3313*G+.5*B;Cr+=128+.5*R-.4187*G-.0813*B;n++}}
+ return n>80?{y:Y/n,cb:Cb/n,cr:Cr/n}:null}
 function touchUp(p,o,max){
  const T={};let t0=performance.now();
  const c=toCanvas(p.img,max),w=c.width,h=c.height,ctx=c.getContext('2d',{willReadFrequently:true}),im=ctx.getImageData(0,0,w,h),d=im.data,n=w*h;
- const sc=w/p.fw, faces=p.faces.map(f=>({x:f.box.x*sc,y:f.box.y*sc,w:f.box.width*sc,h:f.box.height*sc}));
- if(o.nr>0){ // 1. noise cleanup: strong colour (green/magenta) noise removal + gentle edge-aware grain cleanup
+ const faces=faceBoxes(p,w);
+ // 1. NOISE: measure how noisy the photo is (like reading the ISO), then remove colour noise strongly, grain gently
+ if(o.nr>0){
   const Y=new Float32Array(n),Cb=new Float32Array(n),Cr=new Float32Array(n);
   for(let i=0;i<n;i++){const j=i*4,R=d[j],G=d[j+1],B=d[j+2];Y[i]=.299*R+.587*G+.114*B;Cb[i]=B-Y[i];Cr[i]=R-Y[i]}
-  const rc=Math.max(2,Math.round(w/450));let cb=blurCh(blurCh(Cb,w,h,rc),w,h,rc),cr=blurCh(blurCh(Cr,w,h,rc),w,h,rc);
-  const yb=blurCh(Y,w,h,1),sg=2*6*6,ka=o.nr,ky=o.nr*.4;
+  const yb=blurCh(Y,w,h,1);let ns=0,nn=0;for(let i=0;i<n;i+=13){if(Y[i]<90){ns+=Math.abs(Y[i]-yb[i]);nn++}}
+  const noise=nn?ns/nn:2;T.noiseLevel=noise; // ~1 clean, 3+ high ISO
+  const auto=Math.min(1,Math.max(.25,(noise-.8)/2.5)),ka=o.nr*(.5+.5*auto),ky=o.nr*.55*auto;
+  const rc=Math.max(2,Math.round(w/500));const cb=blurCh(blurCh(Cb,w,h,rc),w,h,rc),cr=blurCh(blurCh(Cr,w,h,rc),w,h,rc),sg=2*(4+noise*2)**2;
   for(let i=0;i<n;i++){const df=yb[i]-Y[i];const y=Y[i]+df*ky*Math.exp(-df*df/sg);const b=Cb[i]+(cb[i]-Cb[i])*ka,r=Cr[i]+(cr[i]-Cr[i])*ka;
    const j=i*4,R=y+r,B=y+b,G=(y-.299*R-.114*B)/.587;d[j]=R;d[j+1]=G;d[j+2]=B}
  }
  T.nr=performance.now()-t0;t0=performance.now();
- if(o.color){ // 2. pro-style white balance + exposure: keeps the warm ambience, keeps contrast and rich blacks
-  // white balance from near-neutral pixels only (white kurta, walls), corrected 40% and never pushed cooler than slightly warm
+ // 2. WHITE BALANCE per scene: read the light from near-neutral pixels, always remove green/magenta tint,
+ //    but keep the mood: tungsten/fairy lights stay warm, daylight goes near neutral, blue shade is warmed up.
+ let scene='neutral';
+ if(o.color){
+  // neutrals are read from the couple's area first (white kurta / dress / shirt near the faces), like a pro clicking the white-balance picker on the outfit
   let sr=0,sg=0,sb=0,cn=0;const lh=new Uint32Array(256);
-  for(let i=0;i<n;i+=3){const j=i*4,R=d[j],G=d[j+1],B=d[j+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B),Y=(.299*R+.587*G+.114*B)|0;lh[Y]++;
-   if(mx>90&&mx<250&&(mx-mn)<mx*.28){sr+=R;sg+=G;sb+=B;cn++}}
-  let gr=1,gb=1;
-  if(cn>n/300){const ar=sr/cn,ag=sg/cn,ab=sb/cn;
-   let wr=ag/ar,wb=ag/ab;            // full neutral correction
-   wr=1+(wr-1)*.4;wb=1+(wb-1)*.4;    // only 40% of it
-   const warm=(ar*wr)/(ab*wb);if(warm<1.08){const f=Math.sqrt(1.08/warm);wr*=f;wb/=f} // keep at least a gentle warmth
-   gr=Math.min(1.12,Math.max(.9,wr));gb=Math.min(1.08,Math.max(.9,wb))}
-  // exposure from luminance (same for all channels so colours don't shift): lift only if underexposed, protect highlights
+  const inSub=faces.length?(x,y)=>faces.some(f=>x>f.x-f.w*1.6&&x<f.x+f.w*2.6&&y>f.y&&y<f.y+f.h*6):()=>true;
+  for(let pass=0;pass<2&&cn<n/400;pass++){sr=sg=sb=cn=0;
+   for(let i=0;i<n;i+=3){const j=i*4,R=d[j],G=d[j+1],B=d[j+2],mx=Math.max(R,G,B),mn=Math.min(R,G,B);if(pass===0)lh[(.299*R+.587*G+.114*B)|0]++;
+    if(mx>110&&mx<252&&(mx-mn)<mx*.22&&(pass===1||inSub(i%w,(i/w)|0))){sr+=R;sg+=G;sb+=B;cn++}}}
+  let gr=1,gg=1,gb=1;
+  if(cn>n/400){const ar=sr/cn,ag=sg/cn,ab=sb/cn,temp=ar/ab,tint=ag/Math.sqrt(ar*ab);
+   scene=temp>1.25?'warm tungsten / fairy lights':temp>1.06?'warm indoor':temp<.94?'cool shade / blue light':'daylight';
+   const keep=temp>1.25?1.14:temp>1.06?1.08:1.06; // how warm the result should stay (r/b ratio of neutrals)
+   const k=Math.sqrt(keep/temp);let tr=k,tb=1/k;           // temperature: move to the target warmth
+   if(temp>1.25){tr=1+(tr-1)*.55;tb=1+(tb-1)*.55}           // tungsten: only half way, ambience is part of the story
+   gg=1+(.985/tint-1)*.85;                                      // tint: remove 85% of green or magenta
+   gr=Math.min(1.15,Math.max(.85,tr));gb=Math.min(1.2,Math.max(.85,tb));gg=Math.min(1.1,Math.max(.9,gg))}
+  // exposure + contrast from luminance only (no colour shift); lift only when dark; S-curve for rich blacks; whites roll off softly
   const tot=Math.ceil(n/3),pc=q=>{let s=0;for(let v=0;v<256;v++){s+=lh[v];if(s>=q*tot)return v}return 255};
-  const lo=Math.min(pc(.002),18),hi=Math.max(pc(.998),200),mid=pc(.5)/255;
-  const lift=mid<.36?Math.min(1.5,Math.log(.42)/Math.log(Math.max(.05,mid))):1; // gamma <1 brightens
-  const gam=mid<.36?1/lift:1;
-  const tab=[gr,1,gb].map(g=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo)/(hi-lo));x=Math.pow(x,1/(1/gam));x=cl(x*g);
-   x=x+.18*(x-.5)*(1-Math.abs(2*x-1)); // gentle S-curve: deeper blacks, brighter mids
-   if(x>.9)x=.9+.1*Math.tanh((x-.9)/.1);a[v]=255*cl(x)}return a});
+  const lo=Math.min(pc(.002),16),hi=Math.max(pc(.998),205),mid=pc(.5)/255;
+  const gam=mid<.36?Math.max(.67,Math.log(.42)/Math.log(Math.max(.05,mid))):1;
+  const tab=[gr,gg,gb].map(g=>{const a=new Uint8ClampedArray(256);for(let v=0;v<256;v++){let x=cl((v-lo)/(hi-lo));x=Math.pow(x,gam);x=cl(x*g);
+   x=x+.16*(x-.5)*(1-Math.abs(2*x-1));if(x>.9)x=.9+.1*Math.tanh((x-.9)/.1);a[v]=255*cl(x)}return a});
   for(let i=0;i<n;i++){const j=i*4;d[j]=tab[0][d[j]];d[j+1]=tab[1][d[j+1]];d[j+2]=tab[2][d[j+2]]}
  }
- T.color=performance.now()-t0;t0=performance.now();
+ T.scene=scene;T.color=performance.now()-t0;t0=performance.now();
+ // 3. SKIN (faces + neck only): Lightroom "orange" fix (hue a bit toward yellow, saturation -12%, luminance +), even out blotches, gentle smoothing that keeps pores
  let skinMask=null;
- if(o.skin>0&&faces.length){ // 3. natural skin: even out tone (redness/patches) + texture-keeping smoothing, faces and neck only
+ if(o.skin>0&&faces.length){
   const mk=new Float32Array(n);let sCb=0,sCr=0,sN=0;
   for(const f of faces){const x0=Math.max(0,f.x-f.w*.35|0),x1=Math.min(w,f.x+f.w*1.35|0),y0=Math.max(0,f.y-f.h*.3|0),y1=Math.min(h,f.y+f.h*1.9|0);
-   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=(y*w+x)*4,R=d[j],G=d[j+1],B=d[j+2];const cbv=128-.1687*R-.3313*G+.5*B,crv=128+.5*R-.4187*G-.0813*B;if(cbv>=75&&cbv<=132&&crv>=133&&crv<=178&&R>60){mk[y*w+x]=1;sCb+=cbv;sCr+=crv;sN++}}}
-  const fw=Math.max(...faces.map(f=>f.w)),r=Math.max(2,Math.round(fw/50));
-  skinMask=blurCh(blurCh(mk,w,h,r),w,h,r);const bl=blurRGB(d,w,h,r,2),sig=2*20*20;
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const j=(y*w+x)*4,R=d[j],G=d[j+1],B=d[j+2];if(isSkin(R,G,B)){mk[y*w+x]=1;sCb+=128-.1687*R-.3313*G+.5*B;sCr+=128+.5*R-.4187*G-.0813*B;sN++}}}
+  const fw=Math.max(...faces.map(f=>f.w)),r=Math.max(2,Math.round(fw/55));
+  skinMask=blurCh(blurCh(mk,w,h,r),w,h,r);const bl=blurRGB(d,w,h,r,2),sig=2*16*16;
   const mCb=sN?sCb/sN:110,mCr=sN?sCr/sN:150;
   for(let i=0;i<n;i++){const a=skinMask[i]*o.skin;if(a<.01)continue;const j=i*4;
-   // tone: pull chroma 35% toward the face's average skin colour (removes blotchy red / green patches)
-   let R=d[j],G=d[j+1],B=d[j+2];const Yv=.299*R+.587*G+.114*B;let cbv=128-.1687*R-.3313*G+.5*B,crv=128+.5*R-.4187*G-.0813*B;
-   cbv+=(mCb-cbv)*.35*a;crv+=(mCr-crv)*.35*a;R=Yv+1.402*(crv-128);G=Yv-.344136*(cbv-128)-.714136*(crv-128);B=Yv+1.772*(cbv-128);
-   // smoothing: blend toward blur only where the difference is small (keeps pores, eyes, lips, hair edges)
-   const A=a*.7,v=[R,G,B];for(let k=0;k<3;k++){const df=bl[k][i]-v[k];v[k]+=df*A*Math.exp(-df*df/sig)}
-   const lift=1+.12*a; // gently brighten the face, like a pro's radial/face mask
-   d[j]=v[0]*lift;d[j+1]=v[1]*lift;d[j+2]=v[2]*lift}
+   let R=d[j],G=d[j+1],B=d[j+2];let Yv=.299*R+.587*G+.114*B,cbv=128-.1687*R-.3313*G+.5*B-128,crv=128+.5*R-.4187*G-.0813*B-128;
+   cbv+=(mCb-128-cbv)*.3*a;crv+=(mCr-128-crv)*.3*a;           // even tone: pull blotches toward the face's average
+   const sat=1-.12*a;cbv*=sat;crv*=sat;                         // orange saturation -12%
+   const rot=-.06*a;const cb2=cbv*Math.cos(rot)-crv*Math.sin(rot),cr2=cbv*Math.sin(rot)+crv*Math.cos(rot); // hue a little toward yellow (less red)
+   Yv*=1+.07*a;                                                  // orange luminance + (glowing skin)
+   R=Yv+1.402*cr2;G=Yv-.344136*cb2-.714136*cr2;B=Yv+1.772*cb2;
+   const A=a*.6,v=[R,G,B];for(let k=0;k<3;k++){const df=bl[k][i]-v[k];v[k]+=df*A*Math.exp(-df*df/sig)}
+   d[j]=v[0];d[j+1]=v[1];d[j+2]=v[2]}
  }
  T.skin=performance.now()-t0;t0=performance.now();
+ // 4. COLOUR GRADE (LUT), lighter on skin so faces stay natural
  const L=lutFor(o.grade);
  if(L&&o.gs>0){const out=[0,0,0];for(let i=0;i<n;i++){const j=i*4,r=d[j]/255,g=d[j+1]/255,b=d[j+2]/255;applyLut(L,r,g,b,out);
-  const k=o.gs*(skinMask?1-.4*skinMask[i]:1); // 4. grade, a little lighter on skin so tones stay natural
-  d[j]=255*(r+(out[0]-r)*k);d[j+1]=255*(g+(out[1]-g)*k);d[j+2]=255*(b+(out[2]-b)*k)}}
+  const k=o.gs*(skinMask?1-.45*skinMask[i]:1);d[j]=255*(r+(out[0]-r)*k);d[j+1]=255*(g+(out[1]-g)*k);d[j+2]=255*(b+(out[2]-b)*k)}}
  T.grade=performance.now()-t0;t0=performance.now();
- if(o.bg>0){ // 5. subject mask from faces, soft blur + darken outside it
-  const gw=Math.ceil(w/8),gh=Math.ceil(h/8),sm=new Float32Array(gw*gh);
-  for(const f of faces){const cx=(f.x+f.w/2)/8,cy=(f.y+f.h*2)/8,rx=f.w*1.7/8,ry=f.h*3.2/8;for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const q=((x-cx)/rx)**2+((y-cy)/ry)**2;if(q<1)sm[y*gw+x]=1}}
-  const sb=blurCh(blurCh(sm,gw,gh,3),gw,gh,3),bl=faces.length?blurRGB(d,w,h,Math.max(2,Math.round(w/220)),2):null;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=i*4;const s=faces.length?Math.min(1,sb[Math.min(gh-1,y>>3)*gw+Math.min(gw-1,x>>3)]*1.3):1;const out=1-s;
-   const vx=x/w-.5,vy=y/h-.5,vig=1-o.bg*.45*Math.max(0,(vx*vx+vy*vy)*2.2-.12);
-   for(let k=0;k<3;k++){let v=d[j+k];if(bl)v+=(bl[k][i]-v)*out*o.bg;d[j+k]=v*vig}}
- }
- T.bg=performance.now()-t0;t0=performance.now();
- { // 6. light finishing sharpen on detail (not on skin)
+ // 5. DEPTH: local contrast (clarity) on clothes/jewellery/decor but not on skin; light on the faces (dodge); subject separation + vignette (burn the edges)
+ if(o.depth>0){
   const Y=new Float32Array(n);for(let i=0;i<n;i++){const j=i*4;Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2]}
-  const yb=blurCh(Y,w,h,1);for(let i=0;i<n;i++){const s=(Y[i]-yb[i])*.45*(skinMask?1-skinMask[i]:1),j=i*4;d[j]+=s;d[j+1]+=s;d[j+2]+=s}
+  const R=Math.max(6,Math.round(w/70)),yb=blurCh(blurCh(Y,w,h,R),w,h,R);
+  const gw=Math.ceil(w/8),gh=Math.ceil(h/8),sm=new Float32Array(gw*gh),fm=new Float32Array(gw*gh);
+  for(const f of faces){const cx=(f.x+f.w/2)/8,cy=(f.y+f.h*2)/8,rx=f.w*1.8/8,ry=f.h*3.4/8,fx=(f.x+f.w/2)/8,fy=(f.y+f.h*.45)/8,frx=f.w*.55/8,fry=f.h*.6/8;
+   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){if(((x-cx)/rx)**2+((y-cy)/ry)**2<1)sm[y*gw+x]=1;const q=((x-fx)/frx)**2+((y-fy)/fry)**2;if(q<1)fm[y*gw+x]=Math.max(fm[y*gw+x],1-q)}}
+  const sb=blurCh(blurCh(sm,gw,gh,4),gw,gh,4),fb=blurCh(fm,gw,gh,2),hasF=faces.length>0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=i*4,gi=Math.min(gh-1,y>>3)*gw+Math.min(gw-1,x>>3);
+   const skin=skinMask?skinMask[i]:0,clar=(Y[i]-yb[i])*.35*o.depth*(1-skin);
+   const subj=hasF?Math.min(1,sb[gi]*1.3):1,vx=x/w-.5,vy=y/h-.5;
+   let g=1+.1*o.depth*fb[gi];                                       // dodge: faces a touch brighter
+   g*=1-.1*o.depth*(1-subj);                                         // separation: surroundings a touch darker
+   g*=1-.35*o.depth*Math.max(0,(vx*vx+vy*vy)*2-.15);                 // soft vignette (burn the edges)
+   for(let k=0;k<3;k++)d[j+k]=(d[j+k]+clar)*g}
+  if(o.bg>0&&hasF){const bl=blurRGB(d,w,h,Math.max(2,Math.round(w/260)),2);for(let i=0;i<n;i++){const y=(i/w)|0,x=i-y*w,out=1-Math.min(1,sb[Math.min(gh-1,y>>3)*gw+Math.min(gw-1,x>>3)]*1.3),a=out*o.bg;if(a<.01)continue;const j=i*4;for(let k=0;k<3;k++)d[j+k]+=(bl[k][i]-d[j+k])*a}}
+ }
+ T.depth=performance.now()-t0;t0=performance.now();
+ // 6. EVENT CONSISTENCY: match this photo's skin colour + brightness to the event reference photo (same couple, same look in every photo)
+ T.match='';
+ if(o.match&&faces.length){const st=skinStats(d,w,h,faces);
+  if(st&&refSkin&&refSkin.id!==p.id){const dcb=Math.max(-10,Math.min(10,(refSkin.cb-st.cb)*.6)),dcr=Math.max(-10,Math.min(10,(refSkin.cr-st.cr)*.6)),gy=Math.max(.88,Math.min(1.12,1+((refSkin.y/st.y)-1)*.5));
+   for(let i=0;i<n;i++){const j=i*4,R=d[j],G=d[j+1],B=d[j+2];const Yv=(.299*R+.587*G+.114*B)*gy;let cbv=-.1687*R-.3313*G+.5*B+dcb,crv=.5*R-.4187*G-.0813*B+dcr;
+    d[j]=Yv+1.402*crv;d[j+1]=Yv-.344136*cbv-.714136*crv;d[j+2]=Yv+1.772*cbv}
+   T.match='matched to reference';}
+  else if(st&&!refSkin){refSkin=Object.assign({id:p.id,t:p.t},st);T.match='set as event reference'}
+  else if(refSkin&&refSkin.id===p.id)T.match='event reference';}
+ T.matchMs=performance.now()-t0;t0=performance.now();
+ { // 7. finishing sharpen on detail (not on skin)
+  const Y=new Float32Array(n);for(let i=0;i<n;i++){const j=i*4;Y[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2]}
+  const yb=blurCh(Y,w,h,1);for(let i=0;i<n;i++){const s=(Y[i]-yb[i])*.4*(skinMask?1-skinMask[i]:1),j=i*4;d[j]+=s;d[j+1]+=s;d[j+2]+=s}
  }
  T.sharp=performance.now()-t0;
  ctx.putImageData(im,0,0);
@@ -330,7 +370,7 @@ function newPhoto(o){const p=Object.assign({id:'x'+(++seq),status:'Waiting…',f
 function shoot(){ // demo shoot: replaces demo photos only, keeps your uploads
  for(let i=photos.length-1;i>=0;i--)if(!photos[i].user)photos.splice(i,1);queue=queue.filter(p=>p.user);if(sel&&!photos.includes(sel))sel=null;
  const set=$('set').value;for(const x of SETS[set])newPhoto({t:x.t,srcUrl:x.src,look:x.look,credit:x.credit});$('credits').hidden=set!=='wed';drawStrip();drawClient();run()}
-function reset(){queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();updUp();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999);$('times').textContent='Tap a photo from the camera feed to open it here.'}
+function reset(){refSkin=null;queue=[];photos.length=0;sel=null;couple=[];seen.clear();findRes=null;drawStrip();drawClient();updUp();$('cB').getContext('2d').clearRect(0,0,9999,9999);$('cA').getContext('2d').clearRect(0,0,9999,9999);$('times').textContent='Tap a photo from the camera feed to open it here.'}
 $('shoot').onclick=shoot;$('reset').onclick=()=>{clearTimeout(shootTimer);if(wake)wake();reset()};
 const RAWX=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|orf|rw2|pef|srw|rwl|3fr|iiq|erf|kdc|mrw|x3f)$/i;
 function tiffOrientation(b){ // orientation tag from IFD0 of TIFF-based RAWs (CR2, NEF, ARW, DNG, ORF, PEF…)
@@ -353,15 +393,16 @@ function addFiles(files){if(!files.length)return;for(const f of files)newPhoto({
  queue.sort((a,b)=>(b.user?1:0)-(a.user?1:0)); // your photos go before remaining demo photos
  drawStrip();updUp();run()}
 for(const id of['upload','uploadTop'])$(id).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs);$('camera').scrollIntoView({behavior:'smooth'})});
+$('setRef').onclick=()=>{if(!sel||!sel.faces.length){$('times').textContent='Pick a photo with a clear face to use as the reference.';return}const o=opts();o.match=false;const {c}=touchUp(sel,o,1100);const x=c.getContext('2d').getImageData(0,0,c.width,c.height).data;const st=skinStats(x,c.width,c.height,faceBoxes(sel,c.width));if(!st){$('times').textContent='Could not read skin tone in this photo.';return}refSkin=Object.assign({id:sel.id,t:sel.t},st);$('setRef').textContent='Reference set ✓';setTimeout(()=>$('setRef').textContent='Use this photo as the event reference',2500);$('applyAll').click()};
 $('markCouple').onclick=()=>{if(!sel||!sel.faces.length){$('times').textContent='No faces found in this photo, so it cannot be used to mark the couple.';return}couple=sel.faces.map(f=>f.desc);tagAll();drawStrip();drawClient();$('markCouple').textContent='Marked ✓ ('+sel.faces.length+' face'+(sel.faces.length>1?'s':'')+')';setTimeout(()=>$('markCouple').textContent='Mark faces in this photo as the couple',2500)};
 
 /* ---------- studio ---------- */
 let rq=0;
 function renderStudio(){if(!sel||!sel.img)return;const id=++rq;requestAnimationFrame(()=>{if(id!==rq)return;const o=opts();
  const b=toCanvas(sel.img,1400),{c,T}=touchUp(sel,o,1400);for(const[cv,src]of[[$('cB'),b],[$('cA'),c]]){cv.width=src.width;cv.height=src.height;cv.getContext('2d').drawImage(src,0,0)}
- $('times').textContent=sel.t+' · '+sel.faces.length+' face(s) found · noise '+Math.round(T.nr)+' ms · colour '+Math.round(T.color)+' ms · skin '+Math.round(T.skin)+' ms · grade '+Math.round(T.grade)+' ms · background '+Math.round(T.bg)+' ms · sharpen '+Math.round(T.sharp)+' ms (in your browser, no server)'})}
-for(const[k,v]of[['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
-for(const k of['oColor','oGrade','oBox'])$(k).addEventListener('change',renderStudio);
+ $('times').textContent=sel.t+' · scene: '+T.scene+' · '+sel.faces.length+' face(s)'+(T.match?' · '+T.match:'')+(refSkin?' (reference: '+refSkin.t+')':'')+' · noise level '+(T.noiseLevel||0).toFixed(1)+' · total '+Math.round(T.nr+T.color+T.skin+T.grade+T.depth+T.matchMs+T.sharp)+' ms in your browser'})}
+for(const[k,v]of[['oDepth','vDepth'],['oNr','vNr'],['oSkin','vSkin'],['oGs','vGs'],['oBg','vBg']])$(k).addEventListener('input',()=>{$(v).textContent=$(k).value;renderStudio()});
+for(const k of['oColor','oGrade','oBox','oMatch'])$(k).addEventListener('change',renderStudio);
 $('slide').addEventListener('input',e=>{const v=e.target.value;$('cA').style.clipPath='inset(0 0 0 '+v+'%)';$('bar').style.left=v+'%'});
 $('oCube').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{customLut=parseCube(await f.text());let o=$('oGrade').querySelector('[value=cube]');if(!o){o=document.createElement('option');o.value='cube';$('oGrade').append(o)}o.textContent='Your LUT: '+f.name;$('oGrade').value='cube';$('cubeNote').textContent='Loaded '+f.name+' ('+customLut.N+'×'+customLut.N+'×'+customLut.N+').';renderStudio()}catch(err){$('cubeNote').textContent='That file is not a 3D .cube LUT. Try exporting a 3D LUT from Lightroom or Photoshop.'}});
 $('applyAll').onclick=async()=>{eventOpts=opts();$('applyAll').disabled=true;$('applyAll').textContent='Updating all photos…';for(const p of photos){await new Promise(r=>setTimeout(r,10));p.edited=touchUp(p,eventOpts,1100).c.toDataURL('image/jpeg',.88)}drawStrip();drawClient();$('applyAll').disabled=false;$('applyAll').textContent='Saved as the event style ✓'};
