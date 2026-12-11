@@ -13,14 +13,14 @@ export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Wedding Photography Packages & Pricing | Paneventz",
+    title: "Wedding Photography Packages & Pricing",
     description:
       "Explore bespoke wedding photography and 4K cinematography collections, pricing, and handcrafted deliverables by Paneventz.",
     alternates: {
       canonical: "https://paneventz.in/services",
     },
     openGraph: {
-      title: "Wedding Photography Packages & Pricing | Paneventz",
+      title: "Wedding Photography Packages & Pricing",
       description:
         "Explore bespoke wedding photography and 4K cinematography collections, pricing, and handcrafted deliverables by Paneventz.",
       url: "https://paneventz.in/services",
@@ -96,6 +96,17 @@ export default async function ServicesPage() {
         </h1>
         <p className="text-sm sm:text-base text-[#a1a1aa] font-light leading-relaxed max-w-2xl mx-auto">
           We offer handcrafted coverage tailored to the cadence and intimacy of your celebration.
+        </p>
+      </section>
+
+      <section className="pb-12 px-6 lg:px-12 max-w-3xl mx-auto text-center">
+        <p className="text-xs sm:text-sm text-[#a1a1aa] font-light leading-relaxed">
+          Every Paneventz collection pairs a lead photographer with a dedicated cinematography team, so your
+          wedding is documented in both photographs and film without either craft being an afterthought.
+          Pricing depends on the number of days covered, the number of ceremonies and functions, travel
+          distance, and whether you'd like a same-day highlight reel or a longer documentary-style film.
+          Final quotes are shared after a short consultation call where we walk through your full wedding
+          itinerary, so the package you book matches exactly what your celebration needs.
         </p>
       </section>
 
