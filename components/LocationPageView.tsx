@@ -60,9 +60,11 @@ export async function getLocationMetadata(
 export default async function LocationPageView({
   slug,
   extraIntro,
+  serviceAreas,
 }: {
   slug: string;
   extraIntro?: string;
+  serviceAreas?: string[];
 }) {
   const [setting, dbLoc] = await Promise.all([
     db.websiteSetting.findFirst().then(serializeData),
@@ -102,10 +104,10 @@ export default async function LocationPageView({
     "url": `https://paneventz.in/wedding-photographer-${slug}`,
     "image": loc.hero_image || "https://paneventz.in/images/hero.webp",
     "description": loc.intro || `Luxury wedding photography & cinematic films in ${loc.name}`,
-    "areaServed": {
-      "@type": "City",
-      "name": loc.name,
-    },
+    "areaServed":
+      serviceAreas && serviceAreas.length > 0
+        ? serviceAreas.map((area) => ({ "@type": "Place", "name": area }))
+        : { "@type": "City", "name": loc.name },
     "provider": {
       "@type": "Organization",
       "name": "Paneventz",
@@ -231,6 +233,34 @@ export default async function LocationPageView({
                     )}
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Service Areas */}
+      {serviceAreas && serviceAreas.length > 0 && (
+        <section className="py-20 px-6 lg:px-12 bg-[#0c0c0d]">
+          <div className="max-w-5xl mx-auto text-center">
+            <span className="text-xs uppercase tracking-[0.3em] text-[#c4a472] mb-3 block font-light">
+              COVERAGE ACROSS {loc.name.toUpperCase()}
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl text-[#f5f5f7] font-light mb-6">
+              Wedding Photography Across Every {loc.name} Locality
+            </h2>
+            <p className="text-sm text-[#a1a1aa] font-light max-w-2xl mx-auto mb-10 leading-relaxed">
+              Paneventz covers weddings right across {loc.name}, from South {loc.name} to the Central
+              and Harbour suburbs and on to Thane — including every neighbourhood in between.
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {serviceAreas.map((area) => (
+                <span
+                  key={area}
+                  className="px-4 py-2 rounded-full text-xs text-[#d6d6d8]/90 bg-[#121214] border border-white/10"
+                >
+                  Wedding Photographer in {area}
+                </span>
               ))}
             </div>
           </div>
