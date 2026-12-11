@@ -89,7 +89,14 @@ export default async function LocationPageView({
   };
 
   const venues = Array.isArray(loc.popular_venues) ? loc.popular_venues : [];
-  const faqs = Array.isArray(loc.faqs) ? loc.faqs : [];
+  const rawFaqs = Array.isArray(loc.faqs) ? loc.faqs : [];
+  const normalizedFaqs = rawFaqs
+    .map((f: any) => ({
+      question: String(f?.question ?? f?.q ?? "").trim(),
+      answer: String(f?.answer ?? f?.a ?? "").trim(),
+    }))
+    .filter((f) => f.question && f.answer);
+  const faqs = normalizedFaqs.length > 0 ? normalizedFaqs : fallbackLocation.faqs;
 
   const editorialContent =
     loc.content ||

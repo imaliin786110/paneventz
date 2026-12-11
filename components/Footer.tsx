@@ -103,13 +103,13 @@ export default function Footer({ setting }: { setting: any }) {
 
         {/* PRIMARY CALL TO ACTION BUTTON */}
         <div className="flex items-center justify-center mb-20">
-          <a
-            href="#enquire"
+          <Link
+            href="/#enquire"
             className="btn-shimmer group inline-flex items-center gap-3 bg-[#c4a472] hover:bg-[#d8b886] text-[#080809] px-10 py-4 text-xs tracking-[3px] uppercase font-bold transition-all duration-300 shadow-[0_10px_30px_rgba(196,164,114,0.25)] hover:shadow-[0_15px_40px_rgba(196,164,114,0.45)] hover:-translate-y-0.5 active:translate-y-0 active:scale-95"
           >
             <span>Start A Wedding Conversation</span>
             <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
-          </a>
+          </Link>
         </div>
 
         {/* FOOTER DIRECTORY & DESTINATIONS */}
@@ -121,12 +121,12 @@ export default function Footer({ setting }: { setting: any }) {
               </h3>
               <ul className="space-y-2.5 text-xs uppercase tracking-wider text-[#94a3b8]">
                 <li>
-                  <Link href="#stories" className="hover:text-[#c4a472] transition-colors">
+                  <Link href="/#stories" className="hover:text-[#c4a472] transition-colors">
                     Wedding Stories
                   </Link>
                 </li>
                 <li>
-                  <Link href="#films" className="hover:text-[#c4a472] transition-colors">
+                  <Link href="/#films" className="hover:text-[#c4a472] transition-colors">
                     Cinematic Films (4K)
                   </Link>
                 </li>
@@ -166,7 +166,7 @@ export default function Footer({ setting }: { setting: any }) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="#faqs" className="hover:text-[#c4a472] transition-colors">
+                  <Link href="/#faqs" className="hover:text-[#c4a472] transition-colors">
                     Client FAQs
                   </Link>
                 </li>
@@ -179,12 +179,12 @@ export default function Footer({ setting }: { setting: any }) {
               </h3>
               <ul className="space-y-2.5 text-xs uppercase tracking-wider text-[#94a3b8]">
                 <li>
-                  <Link href="#about" className="hover:text-[#c4a472] transition-colors">
+                  <Link href="/#about" className="hover:text-[#c4a472] transition-colors">
                     The Approach
                   </Link>
                 </li>
                 <li>
-                  <Link href="#testimonials" className="hover:text-[#c4a472] transition-colors">
+                  <Link href="/#testimonials" className="hover:text-[#c4a472] transition-colors">
                     Client Trust
                   </Link>
                 </li>
@@ -198,7 +198,7 @@ export default function Footer({ setting }: { setting: any }) {
           </div>
 
           {/* COPYRIGHT & BRANDING BAR */}
-          <div className="pt-8 border-t border-white/[0.05] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#71717a] font-light">
+          <div className="pt-8 pb-16 sm:pb-0 sm:pr-20 border-t border-white/[0.05] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#71717a] font-light">
             <p>
               {setting?.footer_copyright ||
                 `© ${year} Paneventz Studio. Handcrafted for unforgettable love stories.`}
