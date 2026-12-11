@@ -13,14 +13,14 @@ export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Wedding Stories, Guides & Editorial Journal | Paneventz",
+    title: "Wedding Stories, Guides & Editorial Journal",
     description:
       "Read luxury destination wedding planning guides, royal palace photography insights, and cinematic love stories from Paneventz.",
     alternates: {
       canonical: "https://paneventz.in/blog",
     },
     openGraph: {
-      title: "Wedding Stories, Guides & Editorial Journal | Paneventz",
+      title: "Wedding Stories, Guides & Editorial Journal",
       description:
         "Read luxury destination wedding planning guides, royal palace photography insights, and cinematic love stories from Paneventz.",
       url: "https://paneventz.in/blog",

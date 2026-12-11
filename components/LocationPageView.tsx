@@ -13,7 +13,7 @@ export async function getLocationMetadata(slug: string): Promise<Metadata> {
   const loc = await db.location.findFirst({ where: { slug } });
   if (!loc) {
     return {
-      title: "Luxury Wedding Photography & Films | Paneventz",
+      title: "Luxury Wedding Photography & Films",
     };
   }
 
@@ -77,6 +77,12 @@ export default async function LocationPageView({ slug }: { slug: string }) {
 
   const venues = Array.isArray(loc.popular_venues) ? loc.popular_venues : [];
   const faqs = Array.isArray(loc.faqs) ? loc.faqs : [];
+
+  const editorialContent =
+    loc.content ||
+    `<p>Planning a wedding in ${loc.name} means working with a team that understands the rhythm of the city as well as its most photogenic corners. Paneventz sends an experienced photography and cinematography team to ${loc.name} for every destination assignment, covering everything from the mehendi and sangeet to the final reception send-off. We travel with our own lighting, drone, and backup equipment, so coverage never depends on last-minute local rentals.</p>
+    <p>Every ${loc.name} wedding is documented in two parallel formats: a candid, documentary-style photo story and a cinematic film with original sound design. We work closely with your planner and venue team ahead of the dates to map out the day's schedule, key rituals, and best light windows, so nothing important is missed and the final gallery and film feel considered rather than rushed.</p>
+    <p>Packages for ${loc.name} weddings include pre-wedding consultation, full-day or multi-day coverage, a curated online gallery delivered within days, and a final high-resolution archive with cinematic highlights. Travel, stay, and local logistics for the team are built into every destination quote, so there are no surprise costs closer to your date.</p>`;
 
   const locationServiceSchema = {
     "@context": "https://schema.org",
@@ -178,14 +184,12 @@ export default async function LocationPageView({ slug }: { slug: string }) {
       </section>
 
       {/* Editorial Content */}
-      {loc.content && (
-        <section className="py-20 px-6 lg:px-12 max-w-4xl mx-auto">
-          <div
-            className="prose prose-invert prose-amber max-w-none text-base font-light leading-relaxed space-y-6 text-[#d6d6d8]/90"
-            dangerouslySetInnerHTML={{ __html: loc.content }}
-          />
-        </section>
-      )}
+      <section className="py-20 px-6 lg:px-12 max-w-4xl mx-auto">
+        <div
+          className="prose prose-invert prose-amber max-w-none text-base font-light leading-relaxed space-y-6 text-[#d6d6d8]/90"
+          dangerouslySetInnerHTML={{ __html: editorialContent }}
+        />
+      </section>
 
       {/* Popular Venues */}
       {venues.length > 0 && (

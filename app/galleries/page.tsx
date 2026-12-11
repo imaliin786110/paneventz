@@ -22,14 +22,14 @@ export const revalidate = 0;
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Guest Photos & Celebration Galleries | Paneventz",
+    title: "Guest Photos & Celebration Galleries",
     description:
       "Access your couple's wedding celebration gallery. Use our 1-second selfie AI finder to discover and download every photo you appear in.",
     alternates: {
       canonical: "https://paneventz.in/galleries",
     },
     openGraph: {
-      title: "Guest Photos & Celebration Galleries | Paneventz",
+      title: "Guest Photos & Celebration Galleries",
       description:
         "Access your couple's wedding celebration gallery. Use our 1-second selfie AI finder to discover and download every photo you appear in.",
       url: "https://paneventz.in/galleries",
@@ -244,6 +244,16 @@ export default async function GalleriesIndexPage({
             Search
           </button>
         </form>
+      </section>
+
+      <section className="pb-12 px-6 lg:px-12 max-w-3xl mx-auto text-center">
+        <p className="text-xs sm:text-sm text-[#a1a1aa] font-light leading-relaxed">
+          Every couple photographed by Paneventz receives a private, PIN-protected online gallery where
+          guests can revisit the full wedding story. Our AI Face Finder lets any guest take a quick selfie
+          and instantly pull up every photo they appear in, instead of scrolling through thousands of
+          images manually. Galleries stay online well after the celebration, and couples can share the
+          access PIN with family and friends who were not able to collect photos on the day itself.
+        </p>
       </section>
 
       <section className="pb-28 px-6 lg:px-12 max-w-7xl mx-auto">
