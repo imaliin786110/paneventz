@@ -9,16 +9,21 @@ import EnquiryForm from "@/components/EnquiryForm";
 import Link from "next/link";
 import { MapPin, Sparkles } from "lucide-react";
 
-export async function getLocationMetadata(slug: string): Promise<Metadata> {
+export async function getLocationMetadata(
+  slug: string,
+  seoOverride?: { title?: string; description?: string }
+): Promise<Metadata> {
   const loc = await db.location.findFirst({ where: { slug } });
   if (!loc) {
     return {
-      title: "Luxury Wedding Photography & Films",
+      title: seoOverride?.title || "Luxury Wedding Photography & Films",
+      description: seoOverride?.description,
     };
   }
 
-  const title = loc.headline || `Luxury Wedding Photographer in ${loc.name} | Paneventz`;
+  const title = seoOverride?.title || loc.headline || `Luxury Wedding Photographer in ${loc.name}`;
   const description =
+    seoOverride?.description ||
     loc.intro ||
     `Award-winning luxury wedding photography and cinematic films in ${loc.name}, capturing timeless love stories.`;
   const canonicalUrl = `https://paneventz.in/wedding-photographer-${slug}`;
@@ -52,7 +57,13 @@ export async function getLocationMetadata(slug: string): Promise<Metadata> {
   };
 }
 
-export default async function LocationPageView({ slug }: { slug: string }) {
+export default async function LocationPageView({
+  slug,
+  extraIntro,
+}: {
+  slug: string;
+  extraIntro?: string;
+}) {
   const [setting, dbLoc] = await Promise.all([
     db.websiteSetting.findFirst().then(serializeData),
     db.location.findFirst({ where: { slug } }).then(serializeData),
@@ -80,7 +91,7 @@ export default async function LocationPageView({ slug }: { slug: string }) {
 
   const editorialContent =
     loc.content ||
-    `<p>Planning a wedding in ${loc.name} means working with a team that understands the rhythm of the city as well as its most photogenic corners. Paneventz sends an experienced photography and cinematography team to ${loc.name} for every destination assignment, covering everything from the mehendi and sangeet to the final reception send-off. We travel with our own lighting, drone, and backup equipment, so coverage never depends on last-minute local rentals.</p>
+    `${extraIntro || ""}<p>Planning a wedding in ${loc.name} means working with a team that understands the rhythm of the city as well as its most photogenic corners. Paneventz sends an experienced photography and cinematography team to ${loc.name} for every destination assignment, covering everything from the mehendi and sangeet to the final reception send-off. We travel with our own lighting, drone, and backup equipment, so coverage never depends on last-minute local rentals.</p>
     <p>Every ${loc.name} wedding is documented in two parallel formats: a candid, documentary-style photo story and a cinematic film with original sound design. We work closely with your planner and venue team ahead of the dates to map out the day's schedule, key rituals, and best light windows, so nothing important is missed and the final gallery and film feel considered rather than rushed.</p>
     <p>Packages for ${loc.name} weddings include pre-wedding consultation, full-day or multi-day coverage, a curated online gallery delivered within days, and a final high-resolution archive with cinematic highlights. Travel, stay, and local logistics for the team are built into every destination quote, so there are no surprise costs closer to your date.</p>`;
 
